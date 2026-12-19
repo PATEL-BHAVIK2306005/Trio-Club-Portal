@@ -39,13 +39,13 @@ export const sendAppointmentLetterEmail = async ({
   const chapterName = organization === 'TECHNO_LAB'
     ? 'Techno Lab Innovation Chapter'
     : organization === 'GDGOC'
-    ? 'Google Developer Groups on Campus (GDGoC)'
-    : 'AWS Student Builder Group (SBG)';
+      ? 'Google Developer Groups on Campus (GDGoC)'
+      : 'AWS Student Builder Group (SBG)';
   const officialEmail = organization === 'TECHNO_LAB'
     ? 'technolabclub25@gmail.com'
     : organization === 'GDGOC'
-    ? 'gdgoc.itmbu@gmail.com'
-    : 'aws.itmbu@gmail.com';
+      ? 'gdgoc.itmbu@gmail.com'
+      : 'aws.itmbu@gmail.com';
   const emailSubject = `Official Appointment Letter — ${recipientName} | ${chapterName} (${issueDate || '2026-2027'})`;
 
   return {

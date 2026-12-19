@@ -44,7 +44,7 @@ export default function CertifierEmailModal({
     try {
       const logs = JSON.parse(localStorage.getItem('offer_gen_email_logs') || '[]');
       setRecentLogs(logs.slice(0, 10));
-    } catch (e) {}
+    } catch (e) { }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [memberKey, isOpen]);
 
@@ -400,7 +400,7 @@ ITM (sls) Baroda University, Vadodara
   return (
     <div className="modal-overlay" style={{ background: 'rgba(10, 15, 29, 0.92)', backdropFilter: 'blur(10px)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '10px' }}>
       <div className="modal-card certifier-email-modal-card">
-        
+
         {/* Modal Header */}
         <div className="certifier-header-wrap">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -441,8 +441,8 @@ ITM (sls) Baroda University, Vadodara
                 📜 Logs
               </button>
             </div>
-            <button 
-              type="button" 
+            <button
+              type="button"
               onClick={onClose}
               style={{ background: 'transparent', border: 'none', color: '#94a3b8', fontSize: '20px', cursor: 'pointer', padding: '4px 6px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               title="Close Dialog"
@@ -503,7 +503,7 @@ ITM (sls) Baroda University, Vadodara
         {/* Modal Body Container */}
         {activeTab === 'compose' && (
           <div className="certifier-grid-layout">
-            
+
             {/* Left Column: Dispatch Controls */}
             <div
               className="certifier-controls-col"
@@ -517,7 +517,7 @@ ITM (sls) Baroda University, Vadodara
                 background: 'rgba(15, 23, 42, 0.6)'
               }}
             >
-              
+
               {/* Official Sender Box */}
               <div style={{ background: 'rgba(30, 41, 59, 0.7)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '10px', padding: '12px' }}>
                 <span style={{ fontSize: '10.5px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>🏛️ Official Sender Desk</span>
@@ -573,7 +573,7 @@ ITM (sls) Baroda University, Vadodara
 
               {/* Action Buttons */}
               <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                
+
                 {/* Primary Direct React Email Dispatch */}
                 <button
                   type="button"
@@ -695,8 +695,8 @@ ITM (sls) Baroda University, Vadodara
 
               {/* Embedded Live HTML Preview */}
               <div className="certifier-preview-frame">
-                <div 
-                  dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(certifierHtml) }} 
+                <div
+                  dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(certifierHtml) }}
                   style={{ width: '100%', maxWidth: '620px' }}
                 />
               </div>

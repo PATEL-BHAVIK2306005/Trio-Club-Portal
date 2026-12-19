@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
 import './App.css';
 import { INITIAL_TEAM_DATA, CLUB_CONFIGS } from './data/teamData';
 import OfficialJoiningLetter from './components/OfficialJoiningLetter';
@@ -11,9 +11,7 @@ import PromoteMemberModal from './components/PromoteMemberModal';
 import TeamManagement from './components/TeamManagement';
 import BrandingSettings from './components/BrandingSettings';
 import AuthScreen from './components/AuthScreen';
-import SuperAdminConsole from './components/SuperAdminConsole';
 import CertifierEmailModal from './components/CertifierEmailModal';
-import CertificateStudio from './components/certificates/CertificateStudio';
 import PublicCertificateVerification from './components/certificates/PublicCertificateVerification';
 import PublicOfferLetterVerification from './components/PublicOfferLetterVerification';
 import { getLocalCertificates, fetchCertificatesFromSupabase } from './services/certificateVaultService';
@@ -21,8 +19,9 @@ import ExecutiveDashboard from './components/ExecutiveDashboard';
 import QueryManagementModal from './components/QueryManagementModal';
 import UserProfileModal from './components/UserProfileModal';
 import DatabaseStorageModal from './components/DatabaseStorageModal';
-import TreasurerFinanceHub from './components/finance/TreasurerFinanceHub.jsx';
-import DirectorsLeadsHub from './components/directors/DirectorsLeadsHub.jsx';
+import MySpaceView from './components/v4/MySpaceView';
+import AuditLogModal from './components/v4/AuditLogModal';
+import EventCheckInModal from './components/v4/EventCheckInModal';
 import Sidebar from './components/layout/Sidebar';
 import TopBar from './components/layout/TopBar';
 import awsChipLogo from './assets/aws_chip_logo.png';
@@ -31,26 +30,11 @@ import {
   FileText,
   Award,
   Users,
-  Palette,
-  Settings,
-  LogOut,
-  Search,
-  Mail,
-  ChevronRight,
-  ChevronDown,
-  RefreshCw,
-  Sun,
-  Moon,
   Shield,
-  QrCode,
-  MessageSquare,
   Cpu,
   Globe,
-  Database,
   Menu,
-  X,
   Crown,
-  Rocket,
   DollarSign
 } from 'lucide-react';
 import Swal from 'sweetalert2';
@@ -71,6 +55,11 @@ import {
   fetchMasterSmtpConfigFromSupabase,
   subscribeToSmtpConfigRealtime
 } from './services/reactEmailService';
+
+const SuperAdminConsole = lazy(() => import('./components/SuperAdminConsole'));
+const CertificateStudio = lazy(() => import('./components/certificates/CertificateStudio'));
+const TreasurerFinanceHub = lazy(() => import('./components/finance/TreasurerFinanceHub.jsx'));
+const DirectorsLeadsHub = lazy(() => import('./components/directors/DirectorsLeadsHub.jsx'));
 
 const API_BASE_URL = process.env.REACT_APP_API_URL || (window.location.hostname === 'localhost' ? 'http://localhost:5000/api' : '/api');
 
@@ -105,6 +94,8 @@ function App() {
   // Navigation View State: 'dashboard' | 'letter_studio' | 'certificate_studio' | 'team_management' | 'branding'
   const [currentView, setCurrentView] = useState('dashboard');
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
+  const [isAuditLogOpen, setIsAuditLogOpen] = useState(false);
+  const [isEventCheckInOpen, setIsEventCheckInOpen] = useState(false);
   const [letterStudioMobileTab, setLetterStudioMobileTab] = useState('letter'); // 'roster' | 'letter'
 
   // Auth state
@@ -1607,6 +1598,8 @@ function App() {
           onOpenSuperAdmin={() => setIsSuperAdminConsoleOpen(true)}
           onOpenEmailDispatch={() => setIsCertifierEmailModalOpen(true)}
           onOpenStorageModal={() => setIsStorageModalOpen(true)}
+          onOpenAuditLogs={() => setIsAuditLogOpen(true)}
+          onOpenEventCheckIn={() => setIsEventCheckInOpen(true)}
           onOpenPublicVerify={() => {
             setPublicVerifyId('DEMO-VERIFY');
             if (typeof window !== 'undefined') window.history.pushState(null, '', `?verify=DEMO-VERIFY`);
@@ -1761,21 +1754,39 @@ function App() {
       {/* VIEW 2: CERTIFICATE AUTHORITY & EVENT CREDENTIAL STUDIO */}
       {currentView === 'certificate_studio' && (
         <main className="cert-studio-layout no-print">
-          <CertificateStudio
-            certificates={certificates}
-            setCertificates={setCertificates}
-            activeOrg={activeOrg}
-            currentUser={currentUser}
-            itmbuLogo={itmbuLogo}
-            clubLogo={activeClubLogo}
-            onOpenPublicVerification={(certId) => {
-              setPublicVerifyId(certId);
-              if (typeof window !== 'undefined') {
-                window.history.pushState(null, '', `?verify=${encodeURIComponent(certId)}`);
-              }
-            }}
-          />
+          <Suspense fallback={<div style={{ padding: 24 }}>Loading Certificate Studio...</div>}>
+            <CertificateStudio
+              certificates={certificates}
+              setCertificates={setCertificates}
+              activeOrg={activeOrg}
+              currentUser={currentUser}
+              itmbuLogo={itmbuLogo}
+              clubLogo={activeClubLogo}
+              onOpenPublicVerification={(certId) => {
+                setPublicVerifyId(certId);
+                if (typeof window !== 'undefined') {
+                  window.history.pushState(null, '', `?verify=${encodeURIComponent(certId)}`);
+                }
+              }}
+            />
+          </Suspense>
         </main>
+      )}
+
+      {/* VIEW: MY SPACE */}
+      {currentView === 'my_space' && (
+        <MySpaceView
+          currentUser={currentUser}
+          members={members}
+          certificates={certificates}
+          activeOrg={activeOrg}
+          onOpenMyLetter={(m) => {
+            if (m) setSelectedMember(m);
+            setCurrentView('letter_studio');
+          }}
+          onOpenCertificates={() => setCurrentView('certificate_studio')}
+          onOpenQueries={() => setIsQueryModalOpen(true)}
+        />
       )}
 
       {/* VIEW 3: TEAM MANAGEMENT SUITE */}
@@ -1864,31 +1875,35 @@ function App() {
       {/* VIEW 4: TREASURER & FINANCE HEAD ENGINE (SWAGS, BUDGETS, INFLOWS, HARDWARE) */}
       {currentView === 'finance_hub' && (
         <main className="team-mgmt-layout no-print" style={{ padding: 0 }}>
-          <TreasurerFinanceHub
-            activeOrg={activeOrg}
-            currentUser={currentUser}
-            itmbuLogo={itmbuLogo}
-            clubLogo={activeClubLogo}
-            clubConfig={activeClub}
-            members={members}
-            departments={activeDepartments}
-            isInlineView={true}
-            appTheme={appTheme}
-            onToggleTheme={toggleAppTheme}
-            onClose={() => setCurrentView('dashboard')}
-          />
+          <Suspense fallback={<div style={{ padding: 24 }}>Loading Finance Hub...</div>}>
+            <TreasurerFinanceHub
+              activeOrg={activeOrg}
+              currentUser={currentUser}
+              itmbuLogo={itmbuLogo}
+              clubLogo={activeClubLogo}
+              clubConfig={activeClub}
+              members={members}
+              departments={activeDepartments}
+              isInlineView={true}
+              appTheme={appTheme}
+              onToggleTheme={toggleAppTheme}
+              onClose={() => setCurrentView('dashboard')}
+            />
+          </Suspense>
         </main>
       )}
 
       {/* VIEW 5: DIRECTORS & DEPARTMENTAL LEADS OPERATIONS SUITE */}
       {currentView === 'directors_hub' && (
         <main className="team-mgmt-layout no-print" style={{ padding: 0 }}>
-          <DirectorsLeadsHub
-            activeOrg={activeOrg}
-            currentUser={currentUser}
-            isInlineView={true}
-            onClose={() => setCurrentView('dashboard')}
-          />
+          <Suspense fallback={<div style={{ padding: 24 }}>Loading Directors Hub...</div>}>
+            <DirectorsLeadsHub
+              activeOrg={activeOrg}
+              currentUser={currentUser}
+              isInlineView={true}
+              onClose={() => setCurrentView('dashboard')}
+            />
+          </Suspense>
         </main>
       )}
 
@@ -1984,37 +1999,61 @@ function App() {
       />
 
       {/* SUPER ADMINISTRATOR UNIVERSAL CONTROL CENTER */}
-      <SuperAdminConsole
-        isOpen={isSuperAdminConsoleOpen}
-        onClose={() => setIsSuperAdminConsoleOpen(false)}
-        currentUser={currentUser}
-        members={members}
+      <Suspense fallback={null}>
+        <SuperAdminConsole
+          isOpen={isSuperAdminConsoleOpen}
+          onClose={() => setIsSuperAdminConsoleOpen(false)}
+          currentUser={currentUser}
+          members={members}
+          activeOrg={activeOrg}
+          visibleChapters={visibleChapters}
+          onToggleChapterVisibility={handleToggleChapterVisibility}
+          onSyncDatabase={handleSyncDatabase}
+          onResetDatabase={handleResetDatabase}
+          onOpenPromoteModal={(member) => {
+            setPromotingMember(member);
+            setIsPromoteModalOpen(true);
+          }}
+          onAddMember={() => setIsAddModalOpen(true)}
+          onBulkAddMembers={() => setIsBulkAddModalOpen(true)}
+          onEditMember={(member) => {
+            setEditingMember(member);
+            setIsEditModalOpen(true);
+          }}
+          onDeleteMember={handleDeleteMember}
+          dbConnected={dbConnected}
+          dbProvider={dbProvider}
+          lastSyncTime={lastSyncTime}
+          awsLetterConfig={awsLetterConfig}
+          technoLetterConfig={technoLetterConfig}
+          gdgocLetterConfig={gdgocLetterConfig}
+          onChangeAwsConfig={setAwsLetterConfig}
+          onChangeTechnoConfig={setTechnoLetterConfig}
+          onChangeGdgocConfig={setGdgocLetterConfig}
+          onSaveBranding={handleSaveBrandingToDatabase}
+        />
+      </Suspense>
+
+      <AuditLogModal
+        isOpen={isAuditLogOpen}
+        onClose={() => setIsAuditLogOpen(false)}
         activeOrg={activeOrg}
-        visibleChapters={visibleChapters}
-        onToggleChapterVisibility={handleToggleChapterVisibility}
-        onSyncDatabase={handleSyncDatabase}
-        onResetDatabase={handleResetDatabase}
-        onOpenPromoteModal={(member) => {
-          setPromotingMember(member);
-          setIsPromoteModalOpen(true);
+      />
+
+      <EventCheckInModal
+        isOpen={isEventCheckInOpen}
+        onClose={() => setIsEventCheckInOpen(false)}
+        activeOrg={activeOrg}
+        onIssueCertificate={(certPayload) => {
+          const newCert = {
+            ...certPayload,
+            id: `CERT-${Date.now()}`,
+            credentialId: `CERT-${Date.now()}`,
+            issuedDate: new Date().toISOString().slice(0, 10),
+            verifiedStatus: 'AUTHENTIC_VERIFIED'
+          };
+          setCertificates(prev => [newCert, ...prev]);
         }}
-        onAddMember={() => setIsAddModalOpen(true)}
-        onBulkAddMembers={() => setIsBulkAddModalOpen(true)}
-        onEditMember={(member) => {
-          setEditingMember(member);
-          setIsEditModalOpen(true);
-        }}
-        onDeleteMember={handleDeleteMember}
-        dbConnected={dbConnected}
-        dbProvider={dbProvider}
-        lastSyncTime={lastSyncTime}
-        awsLetterConfig={awsLetterConfig}
-        technoLetterConfig={technoLetterConfig}
-        gdgocLetterConfig={gdgocLetterConfig}
-        onChangeAwsConfig={setAwsLetterConfig}
-        onChangeTechnoConfig={setTechnoLetterConfig}
-        onChangeGdgocConfig={setGdgocLetterConfig}
-        onSaveBranding={handleSaveBrandingToDatabase}
       />
 
       {/* CERTIFIER.IO GRADE EMAIL DISPATCH & GREETING MODAL */}

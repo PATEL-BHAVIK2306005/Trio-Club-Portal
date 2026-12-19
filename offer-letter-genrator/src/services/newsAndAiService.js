@@ -114,7 +114,7 @@ export const fetchLiveTechNews = async (category = 'ALL', forceRefresh = false) 
   // Check cache (15 min validity)
   const cachedTime = localStorage.getItem(STORAGE_KEYS.CACHED_NEWS_TIME);
   const cachedData = localStorage.getItem(STORAGE_KEYS.CACHED_NEWS);
-  
+
   if (!forceRefresh && cachedTime && cachedData && Date.now() - parseInt(cachedTime, 10) < 15 * 60 * 1000) {
     try {
       const parsed = JSON.parse(cachedData);
@@ -216,7 +216,7 @@ export const fetchLiveTechNews = async (category = 'ALL', forceRefresh = false) 
   try {
     localStorage.setItem(STORAGE_KEYS.CACHED_NEWS, JSON.stringify(freshArticles));
     localStorage.setItem(STORAGE_KEYS.CACHED_NEWS_TIME, Date.now().toString());
-  } catch (e) {}
+  } catch (e) { }
 
   return filterNews(freshArticles, category);
 };
@@ -398,8 +398,8 @@ export const generateAiEventIdea = async ({
 
   // Fallback: Dynamic Smart Blueprint Generator with extensive permutations
   const matchingTemplates = EVENT_TEMPLATES.filter(t => t.targetOrg === targetOrg);
-  const base = matchingTemplates.length > 0 
-    ? matchingTemplates[Math.floor(Math.random() * matchingTemplates.length)] 
+  const base = matchingTemplates.length > 0
+    ? matchingTemplates[Math.floor(Math.random() * matchingTemplates.length)]
     : EVENT_TEMPLATES[Math.floor(Math.random() * EVENT_TEMPLATES.length)];
 
   // Inject customizations

@@ -20,7 +20,9 @@ import {
   Globe,
   Menu,
   X,
-  Check
+  Check,
+  UserCheck,
+  History
 } from 'lucide-react';
 import './Sidebar.css';
 
@@ -56,6 +58,8 @@ function Sidebar({
   onOpenEmailDispatch,
   onOpenStorageModal,
   onOpenPublicVerify,
+  onOpenAuditLogs,
+  onOpenEventCheckIn,
   onLogout,
   storageUsedMb
 }) {
@@ -171,6 +175,15 @@ function Sidebar({
         onOpenQueries();
         onSetMobileDrawerOpen(false);
       }
+    },
+    {
+      id: 'my_space',
+      label: 'My Space',
+      icon: UserCheck,
+      visible: true,
+      active: currentView === 'my_space',
+      tooltip: 'My Offer Letter, Certificates & Tickets',
+      onClick: () => navigate('my_space')
     }
   ].filter(item => item.visible);
 
@@ -205,6 +218,28 @@ function Sidebar({
       tooltip: 'Public Certificate Verification Hub',
       onClick: () => {
         onOpenPublicVerify();
+        onSetMobileDrawerOpen(false);
+      }
+    },
+    {
+      id: 'event_checkin',
+      label: 'Event Check-In',
+      icon: QrCode,
+      visible: isAdmin || isCoLeads || isDocProvider,
+      tooltip: 'QR Check-In & 1-Click Certificate Issue',
+      onClick: () => {
+        onOpenEventCheckIn && onOpenEventCheckIn();
+        onSetMobileDrawerOpen(false);
+      }
+    },
+    {
+      id: 'audit_logs',
+      label: 'Audit Logs',
+      icon: History,
+      visible: isAdmin,
+      tooltip: 'Admin Audit Log Viewer & CSV Export',
+      onClick: () => {
+        onOpenAuditLogs && onOpenAuditLogs();
         onSetMobileDrawerOpen(false);
       }
     },
