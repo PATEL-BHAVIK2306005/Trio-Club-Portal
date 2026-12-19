@@ -546,6 +546,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 
 /*! @license DOMPurify 3.3.1 | (c) Cure53 and other contributors | Released under the Apache license 2.0 and Mozilla Public License 2.0 | github.com/cure53/DOMPurify/blob/3.3.1/LICENSE */
 
+/*! @license DOMPurify 3.5.1 | (c) Cure53 and other contributors | Released under the Apache license 2.0 and Mozilla Public License 2.0 | github.com/cure53/DOMPurify/blob/3.5.1/LICENSE */
+
 /*! canvg */
 
 /*! core-js/modules/es.array.concat.js */
@@ -673,6 +675,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 /*! performance-now */
 
 /*! raf */
+
+/*! regenerator-runtime -- Copyright (c) 2014-present, Facebook, Inc. -- license (MIT): https://github.com/babel/babel/blob/main/packages/babel-helpers/LICENSE */
 
 /*! rgbcolor */
 
