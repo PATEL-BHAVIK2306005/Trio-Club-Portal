@@ -1,0 +1,291 @@
+/* ============================================================================
+ * THE CLUB QUERY — LETTER STUDIO SHELL (PART 1)
+ * Sticky header, 2 top-level tabs, 3-column Team layout, zoomable live preview
+ * ============================================================================ */
+
+.cq-ls-shell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: calc(100vh - var(--topbar-height) - 48px);
+}
+
+/* Sticky Sub-Header */
+.cq-ls-sticky-bar {
+  position: sticky;
+  top: var(--topbar-height);
+  z-index: var(--z-sticky);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  box-shadow: var(--shadow-sm);
+}
+
+.cq-ls-sticky-left {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.cq-ls-sticky-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.cq-live-sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-success);
+  background: var(--color-success-soft);
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+}
+
+.cq-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  background: var(--color-success);
+}
+
+.cq-autosave-text {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+/* More Actions Dropdown */
+.cq-more-wrap {
+  position: relative;
+}
+
+.cq-more-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 220px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  padding: var(--space-1);
+  z-index: var(--z-dropdown);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cq-more-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+}
+
+.cq-more-item:hover:not(:disabled) {
+  background: var(--color-surface-2);
+}
+
+.cq-more-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 3-Column Team Tab Grid */
+.cq-ls-team-grid {
+  display: grid;
+  grid-template-columns: 310px minmax(340px, 1fr) minmax(380px, 1.05fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.cq-ls-col {
+  min-width: 0;
+}
+
+/* Preview Column (Always Visible on Desktop) */
+.cq-ls-preview-card {
+  position: sticky;
+  top: calc(var(--topbar-height) + 74px);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - var(--topbar-height) - 96px);
+}
+
+.cq-ls-preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.cq-ls-zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cq-ls-preview-viewport {
+  flex: 1;
+  overflow: auto;
+  padding: var(--space-4);
+  background: var(--color-bg);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.cq-ls-preview-scaler {
+  transform-origin: top center;
+  transition: transform var(--transition-fast);
+  box-shadow: var(--shadow-lg);
+  background: #ffffff;
+}
+
+/* Mobile Toggle Bar (hidden on desktop) */
+.cq-ls-mobile-toggle {
+  display: none;
+}
+
+@media (max-width: 1279px) {
+  .cq-ls-team-grid {
+    grid-template-columns: 280px 1fr;
+  }
+  .cq-ls-col-preview {
+    grid-column: 1 / -1;
+  }
+  .cq-ls-preview-card {
+    position: static;
+    max-height: 680px;
+  }
+}
+
+@media (max-width: 900px) {
+  .cq-ls-mobile-toggle {
+    display: flex;
+    gap: 6px;
+  }
+  .cq-ls-team-grid {
+    grid-template-columns: 1fr;
+  }
+  .cq-ls-col.is-mobile-hidden {
+    display: none;
+  }
+}
+
+/* Clean Roster Panel Overrides */
+.cq-roster-panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.cq-roster-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--chapter-accent);
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.cq-roster-card:hover {
+  background: var(--color-surface-2);
+}
+
+.cq-roster-card.is-selected {
+  background: var(--chapter-accent-soft);
+  border-color: var(--chapter-accent-border);
+}
+
+.cq-roster-card-name {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text);
+  margin: 0;
+}
+
+.cq-roster-card-sub {
+  font-size: var(--text-xs);
+  color: var(--color-text-muted);
+  margin: 0;
+}
+
+.cq-roster-card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: 2px;
+}
+
+.cq-dup-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-soft);
+  color: var(--color-warning);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+/* Locked Field Styling in LetterControls */
+.cq-locked-field {
+  background: var(--color-surface-2) !important;
+  color: var(--color-text-muted) !important;
+  cursor: not-allowed;
+}
+
+.cq-edit-roster-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--chapter-accent);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}

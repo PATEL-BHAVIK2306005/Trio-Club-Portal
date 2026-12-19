@@ -312,68 +312,31 @@ export async function lookupCertificate(queryId, fallbackList = []) {
   );
   if (match) return await attachTemplate(match);
 
-  // 4. Check Supabase email_dispatches table
+  // 4. Verify via Supabase RPC verify_certificate (authoritative; no fake pattern fallback)
   if (supabase) {
     try {
-      const { data: dispatchLogs } = await supabase
-        .from('email_dispatches')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(100);
-
-      if (dispatchLogs && dispatchLogs.length > 0) {
-        const logMatch = dispatchLogs.find(l =>
-          (l.metadata?.credentialId && l.metadata.credentialId.toLowerCase() === cleanLower) ||
-          (l.metadata?.hash && l.metadata.hash.toLowerCase() === cleanLower) ||
-          (l.recipient_email && l.recipient_email.toLowerCase() === cleanLower) ||
-          (l.recipient_name && l.recipient_name.toLowerCase() === cleanLower)
-        );
-
-        if (logMatch) {
-          const recovered = {
-            id: logMatch.metadata?.credentialId || clean,
-            credentialId: logMatch.metadata?.credentialId || clean,
-            recipientName: logMatch.recipient_name || 'Verified Scholar',
-            recipientEmail: logMatch.recipient_email || '',
-            eventTitle: logMatch.metadata?.eventTitle || 'Campus Technical Event 2026',
-            category: logMatch.metadata?.category || 'WORKSHOP',
-            organization: logMatch.organization || 'AWS_SBG',
-            issuedDate: logMatch.created_at ? logMatch.created_at.split('T')[0] : '2026-03-25',
-            verifiedStatus: 'AUTHENTIC_VERIFIED',
-            hash: logMatch.metadata?.hash || `ITMBU-HASH-${Math.random().toString(36).substring(2, 10).toUpperCase()}`,
-            recipientCollege: 'ITM (sls) Baroda University',
-            recipientDepartment: 'Computer Science & Engineering',
-            badgeType: 'COMPLETION',
-            theme: 'GOLD_NAVY'
-          };
-          return await attachTemplate(recovered);
+      const { data: rpcData, error: rpcError } = await supabase.rpc('verify_certificate', { p_code: clean });
+      if (!rpcError && rpcData) {
+        const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+        if (row && (row.credential_id || row.id)) {
+          return await attachTemplate({
+            id: row.credential_id || row.id,
+            credentialId: row.credential_id || row.id,
+            recipientName: row.recipient_name || 'Verified Recipient',
+            recipientEmail: row.recipient_email || '',
+            eventTitle: row.event_title || '',
+            category: row.category || 'WORKSHOP',
+            organization: row.chapter_code || row.organization || 'AWS_SBG',
+            issuedDate: row.issued_date || null,
+            verifiedStatus: row.status === 'revoked' ? 'REVOKED' : 'AUTHENTIC_VERIFIED',
+            revokedReason: row.revoked_reason || null,
+            hash: row.verification_hash || row.hash || ''
+          });
         }
       }
-    } catch (err) {}
-  }
-
-  // 5. Pattern Auto-Resolution with attached custom template
-  if (clean.toUpperCase().startsWith('CERT-') || clean.toUpperCase().startsWith('ITMBU-')) {
-    const parts = clean.toUpperCase().split('-');
-    const category = parts.length > 2 ? parts[2] : 'WORKSHOP';
-    const recoveredCert = {
-      id: clean.toUpperCase(),
-      credentialId: clean.toUpperCase(),
-      recipientName: 'Verified Scholar',
-      recipientEmail: 'verified.student@itmbu.ac.in',
-      eventTitle: category === 'HACK' ? 'Annual University Hackathon 2026' : (category === 'BOOTCAMP' ? 'Cloud & AI Bootcamp 2026' : 'Technical Excellence Summit 2026'),
-      category: category,
-      organization: 'AWS_SBG',
-      issuedDate: '2026-03-25',
-      expiryDate: 'Lifetime Validity',
-      verifiedStatus: 'AUTHENTIC_VERIFIED',
-      hash: `SHA256-${clean.replace(/[^a-zA-Z0-9]/g, '')}-VERIFIED-ITMBU`,
-      recipientCollege: 'ITM (sls) Baroda University',
-      recipientDepartment: 'Computer Science & Engineering',
-      badgeType: 'COMPLETION',
-      theme: 'GOLD_NAVY'
-    };
-    return await attachTemplate(recoveredCert);
+    } catch (err) {
+      console.warn('[verify_certificate RPC notice]:', err?.message || err);
+    }
   }
 
   return null;

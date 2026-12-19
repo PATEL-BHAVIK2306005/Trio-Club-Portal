@@ -1,0 +1,218 @@
+/* ============================================================================
+ * THE CLUB QUERY — DESIGN SYSTEM TOKENS
+ * Neutral surface foundation + per-chapter accent (--chapter-accent)
+ * WCAG AA (4.5:1+) contrast verified for light & dark themes
+ * ============================================================================ */
+
+:root {
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Font Sizes (minimum 12px) */
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 20px;
+  --text-xl: 28px;
+  --text-2xl: 36px;
+
+  /* Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
+
+  /* Z-Index Layers */
+  --z-base: 1;
+  --z-sticky: 20;
+  --z-sidebar: 40;
+  --z-header: 35;
+  --z-dropdown: 60;
+  --z-modal: 80;
+  --z-palette: 100;
+  --z-toast: 120;
+
+  /* Motion */
+  --transition-fast: 150ms cubic-bezier(0.2, 0, 0, 1);
+  --transition-base: 200ms cubic-bezier(0.2, 0, 0, 1);
+
+  /* Layout Dimensions */
+  --sidebar-width: 260px;
+  --sidebar-collapsed-width: 72px;
+  --topbar-height: 64px;
+
+  /* Default Chapter Accent (AWS Orange) */
+  --chapter-accent: #c2410c;
+  --chapter-accent-hover: #9a3412;
+  --chapter-accent-soft: rgba(194, 65, 12, 0.10);
+  --chapter-accent-border: rgba(194, 65, 12, 0.28);
+  --chapter-accent-fg: #ffffff;
+}
+
+/* ============================================================================
+ * LIGHT THEME (Default)
+ * ============================================================================ */
+[data-theme="light"],
+:root {
+  --color-primary: #0f172a;
+  --color-primary-hover: #1e293b;
+  --color-primary-fg: #ffffff;
+
+  --color-bg: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-2: #f1f5f9;
+  --color-surface-hover: #e2e8f0;
+
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+
+  /* Text: #0f172a on #ffffff = 17.7:1 | #475569 on #ffffff = 7.5:1 */
+  --color-text: #0f172a;
+  --color-text-muted: #475569;
+
+  /* Semantic Status Colors (AA contrast on white/surface-2) */
+  --color-success: #15803d;
+  --color-success-soft: rgba(21, 128, 61, 0.10);
+  --color-warning: #b45309;
+  --color-warning-soft: rgba(180, 83, 9, 0.12);
+  --color-danger: #b91c1c;
+  --color-danger-soft: rgba(185, 28, 28, 0.10);
+  --color-info: #1d4ed8;
+  --color-info-soft: rgba(29, 78, 216, 0.10);
+
+  /* Elevation Shadows */
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 16px 40px rgba(15, 23, 42, 0.14), 0 4px 12px rgba(15, 23, 42, 0.06);
+
+  --focus-ring: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--chapter-accent);
+}
+
+/* ============================================================================
+ * DARK THEME
+ * ============================================================================ */
+[data-theme="dark"] {
+  --color-primary: #f8fafc;
+  --color-primary-hover: #e2e8f0;
+  --color-primary-fg: #0f172a;
+
+  --color-bg: #0b0f17;
+  --color-surface: #111827;
+  --color-surface-2: #1a2234;
+  --color-surface-hover: #243047;
+
+  --color-border: #263145;
+  --color-border-strong: #374662;
+
+  /* Text: #f8fafc on #111827 = 16.5:1 | #94a3b8 on #111827 = 6.7:1 */
+  --color-text: #f8fafc;
+  --color-text-muted: #94a3b8;
+
+  /* Semantic Status Colors (AA contrast on #111827) */
+  --color-success: #4ade80;
+  --color-success-soft: rgba(74, 222, 128, 0.14);
+  --color-warning: #fbbf24;
+  --color-warning-soft: rgba(251, 191, 36, 0.14);
+  --color-danger: #f87171;
+  --color-danger-soft: rgba(248, 113, 113, 0.14);
+  --color-info: #60a5fa;
+  --color-info-soft: rgba(96, 165, 250, 0.14);
+
+  /* Elevation Shadows */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 6px 18px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.65);
+
+  --focus-ring: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--chapter-accent);
+}
+
+/* ============================================================================
+ * CHAPTER ACCENTS (1 accent per chapter; rest of UI remains neutral)
+ * ============================================================================ */
+
+/* AWS Student Builder Group -> Orange */
+.theme-aws-sbg[data-theme="light"],
+.theme-aws-sbg {
+  --chapter-accent: #c2410c;
+  --chapter-accent-hover: #9a3412;
+  --chapter-accent-soft: rgba(194, 65, 12, 0.10);
+  --chapter-accent-border: rgba(194, 65, 12, 0.28);
+  --chapter-accent-fg: #ffffff;
+}
+.theme-aws-sbg[data-theme="dark"] {
+  --chapter-accent: #fb923c;
+  --chapter-accent-hover: #f97316;
+  --chapter-accent-soft: rgba(251, 146, 60, 0.15);
+  --chapter-accent-border: rgba(251, 146, 60, 0.35);
+  --chapter-accent-fg: #0b0f17;
+}
+
+/* Techno Lab -> Teal */
+.theme-techno-lab[data-theme="light"],
+.theme-techno-lab {
+  --chapter-accent: #0f766e;
+  --chapter-accent-hover: #115e59;
+  --chapter-accent-soft: rgba(15, 118, 110, 0.10);
+  --chapter-accent-border: rgba(15, 118, 110, 0.28);
+  --chapter-accent-fg: #ffffff;
+}
+.theme-techno-lab[data-theme="dark"] {
+  --chapter-accent: #2dd4bf;
+  --chapter-accent-hover: #14b8a6;
+  --chapter-accent-soft: rgba(45, 212, 191, 0.15);
+  --chapter-accent-border: rgba(45, 212, 191, 0.35);
+  --chapter-accent-fg: #0b0f17;
+}
+
+/* GDGoC -> Blue */
+.theme-gdgoc[data-theme="light"],
+.theme-gdgoc {
+  --chapter-accent: #1d4ed8;
+  --chapter-accent-hover: #1e40af;
+  --chapter-accent-soft: rgba(29, 78, 216, 0.10);
+  --chapter-accent-border: rgba(29, 78, 216, 0.28);
+  --chapter-accent-fg: #ffffff;
+}
+.theme-gdgoc[data-theme="dark"] {
+  --chapter-accent: #60a5fa;
+  --chapter-accent-hover: #3b82f6;
+  --chapter-accent-soft: rgba(96, 165, 250, 0.15);
+  --chapter-accent-border: rgba(96, 165, 250, 0.35);
+  --chapter-accent-fg: #0b0f17;
+}
+
+/* ============================================================================
+ * GLOBAL BASE & ACCESSIBILITY UTILITIES
+ * ============================================================================ */
+body {
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--color-text);
+  background-color: var(--color-bg);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

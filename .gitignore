@@ -32,5 +32,6 @@ scratch_*.js
 probe_*.js
 *.log
 
-# Large test binaries / pdf samples (optional)
+# Large test binaries / pdf samples & sensitive credential exports
 brand-asset-*.pdf
+SYSTEM_USER_CREDENTIALS.pdf

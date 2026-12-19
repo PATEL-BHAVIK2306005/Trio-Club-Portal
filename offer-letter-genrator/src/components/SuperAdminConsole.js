@@ -888,20 +888,11 @@ export default function SuperAdminConsole({
     });
   };
 
-  // Password change handler
-  const handlePasswordChange = (e) => {
+  // Password change handler via Supabase Auth
+  const handlePasswordChange = async (e) => {
     e.preventDefault();
-    const currentMasterPwd = localStorage.getItem('superadmin_master_pwd') || 'admin123';
-    if (!pwdCurrent) {
-      Swal.fire({ icon: 'warning', title: 'Current Password Required', text: 'Please enter your current master passkey.', background: '#ffffff', color: '#0f172a', confirmButtonColor: '#0f172a' });
-      return;
-    }
-    if (pwdCurrent !== currentMasterPwd) {
-      Swal.fire({ icon: 'error', title: 'Invalid Passkey', text: 'The current master password you entered is incorrect.', background: '#ffffff', color: '#0f172a', confirmButtonColor: '#ef4444' });
-      return;
-    }
-    if (pwdNew.length < 6) {
-      Swal.fire({ icon: 'warning', title: 'Weak Password', text: 'New password must be at least 6 characters long.', background: '#ffffff', color: '#0f172a', confirmButtonColor: '#0f172a' });
+    if (!pwdNew || pwdNew.length < 8) {
+      Swal.fire({ icon: 'warning', title: 'Weak Password', text: 'New password must be at least 8 characters long.', background: '#ffffff', color: '#0f172a', confirmButtonColor: '#0f172a' });
       return;
     }
     if (pwdNew !== pwdConfirm) {
@@ -909,15 +900,20 @@ export default function SuperAdminConsole({
       return;
     }
 
-    localStorage.setItem('superadmin_master_pwd', pwdNew);
+    const { error } = await supabase.auth.updateUser({ password: pwdNew });
+    if (error) {
+      Swal.fire({ icon: 'error', title: 'Update Failed', text: error.message, background: '#ffffff', color: '#0f172a', confirmButtonColor: '#ef4444' });
+      return;
+    }
+
     setPwdCurrent('');
     setPwdNew('');
     setPwdConfirm('');
 
     Swal.fire({
       icon: 'success',
-      title: 'Master Passkey Updated!',
-      text: 'Super Admin master credentials updated successfully and enforced across all logins.',
+      title: 'Password Updated',
+      text: 'Your Supabase Auth password has been updated.',
       background: '#ffffff',
       color: '#0f172a',
       confirmButtonColor: '#0f172a'

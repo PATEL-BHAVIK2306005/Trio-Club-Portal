@@ -7,34 +7,11 @@ export const EMAILJS_CONFIG_KEY = 'offer_gen_emailjs_config';
 export const SMTP_MASTER_CONFIG_KEY = 'offer_gen_smtp_master_config';
 
 export function getMasterSmtpConfig() {
-  try {
-    const saved = localStorage.getItem(SMTP_MASTER_CONFIG_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      return {
-        awsEmail: parsed.awsEmail || 'aws.itmbu@gmail.com',
-        awsAppPassword: parsed.awsAppPassword || parsed.masterAppPassword || process.env.REACT_APP_AWS_EMAIL_PASS || '',
-        technoEmail: parsed.technoEmail || 'technolabclub25@gmail.com',
-        technoAppPassword: parsed.technoAppPassword || process.env.REACT_APP_TECHNO_EMAIL_PASS || '',
-        gdgocEmail: parsed.gdgocEmail || 'gdgoc.itmbu@gmail.com',
-        gdgocAppPassword: parsed.gdgocAppPassword || process.env.REACT_APP_GDGOC_EMAIL_PASS || '',
-        globalDefaultEmail: parsed.globalDefaultEmail || 'aws.itmbu@gmail.com',
-        masterAppPassword: parsed.masterAppPassword || process.env.REACT_APP_MASTER_SMTP_PASS || '',
-        serviceId: parsed.serviceId || process.env.REACT_APP_EMAILJS_SERVICE_ID || '',
-        templateId: parsed.templateId || process.env.REACT_APP_EMAILJS_TEMPLATE_ID || '',
-        publicKey: parsed.publicKey || process.env.REACT_APP_EMAILJS_PUBLIC_KEY || ''
-      };
-    }
-  } catch (e) {}
   return {
     awsEmail: 'aws.itmbu@gmail.com',
-    awsAppPassword: process.env.REACT_APP_AWS_EMAIL_PASS || '',
     technoEmail: 'technolabclub25@gmail.com',
-    technoAppPassword: process.env.REACT_APP_TECHNO_EMAIL_PASS || '',
     gdgocEmail: 'gdgoc.itmbu@gmail.com',
-    gdgocAppPassword: process.env.REACT_APP_GDGOC_EMAIL_PASS || '',
     globalDefaultEmail: 'aws.itmbu@gmail.com',
-    masterAppPassword: process.env.REACT_APP_MASTER_SMTP_PASS || '',
     serviceId: process.env.REACT_APP_EMAILJS_SERVICE_ID || '',
     templateId: process.env.REACT_APP_EMAILJS_TEMPLATE_ID || '',
     publicKey: process.env.REACT_APP_EMAILJS_PUBLIC_KEY || ''
@@ -42,74 +19,24 @@ export function getMasterSmtpConfig() {
 }
 
 export async function saveMasterSmtpConfig(cfg) {
+  // Non-secret EmailJS / sender address metadata only (SMTP passwords live in server env vars)
+  const sanitized = {
+    awsEmail: cfg?.awsEmail || 'aws.itmbu@gmail.com',
+    technoEmail: cfg?.technoEmail || 'technolabclub25@gmail.com',
+    gdgocEmail: cfg?.gdgocEmail || 'gdgoc.itmbu@gmail.com',
+    globalDefaultEmail: cfg?.globalDefaultEmail || 'aws.itmbu@gmail.com'
+  };
   try {
-    localStorage.setItem(SMTP_MASTER_CONFIG_KEY, JSON.stringify(cfg));
+    localStorage.setItem(SMTP_MASTER_CONFIG_KEY, JSON.stringify(sanitized));
   } catch (e) {}
-
-  // Real-time Cloud Synchronization to Supabase
-  try {
-    if (supabase) {
-      await supabase
-        .from('brandings')
-        .upsert({
-          organization: 'GLOBAL_SMTP',
-          config: cfg,
-          updated_at: new Date().toISOString()
-        }, { onConflict: 'organization' });
-    }
-  } catch (err) {
-    console.warn('[Supabase SMTP Sync Notice]:', err?.message || err);
-  }
 }
 
 export async function fetchMasterSmtpConfigFromSupabase() {
-  try {
-    if (supabase) {
-      const { data, error } = await supabase
-        .from('brandings')
-        .select('*')
-        .eq('organization', 'GLOBAL_SMTP')
-        .single();
-
-      if (!error && data?.config) {
-        const cloudCfg = data.config;
-        const current = getMasterSmtpConfig();
-        const merged = { ...current, ...cloudCfg };
-        localStorage.setItem(SMTP_MASTER_CONFIG_KEY, JSON.stringify(merged));
-        return merged;
-      }
-    }
-  } catch (err) {
-    console.warn('[Supabase SMTP Fetch Notice]:', err?.message || err);
-  }
   return getMasterSmtpConfig();
 }
 
-export function subscribeToSmtpConfigRealtime(callback) {
-  try {
-    if (!supabase) return null;
-    const channelName = `realtime_smtp_${Date.now()}`;
-    const channel = supabase
-      .channel(channelName)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'brandings' },
-        (payload) => {
-          if (payload.new && payload.new.organization === 'GLOBAL_SMTP' && payload.new.config) {
-            const newCfg = payload.new.config;
-            const current = getMasterSmtpConfig();
-            const merged = { ...current, ...newCfg };
-            localStorage.setItem(SMTP_MASTER_CONFIG_KEY, JSON.stringify(merged));
-            if (callback) callback(merged);
-          }
-        }
-      )
-      .subscribe();
-    return channel;
-  } catch (err) {
-    console.warn('[Supabase SMTP Realtime Notice]:', err?.message || err);
-    return null;
-  }
+export function subscribeToSmtpConfigRealtime() {
+  return null;
 }
 
 export function getEmailConfig() {
@@ -151,20 +78,15 @@ export async function sendDirectReactEmail({
 
   const smtpMaster = getMasterSmtpConfig();
   let senderEmail = clubConfig?.email;
-  let activeAppPass = smtpMaster.masterAppPassword;
 
   if (clubConfig?.id === 'AWS_SBG') {
     senderEmail = smtpMaster.awsEmail || clubConfig?.email || 'aws.itmbu@gmail.com';
-    activeAppPass = smtpMaster.awsAppPassword || smtpMaster.masterAppPassword;
   } else if (clubConfig?.id === 'TECHNO_LAB') {
     senderEmail = smtpMaster.technoEmail || clubConfig?.email || 'technolabclub25@gmail.com';
-    activeAppPass = smtpMaster.technoAppPassword || smtpMaster.masterAppPassword;
   } else if (clubConfig?.id === 'GDGOC') {
     senderEmail = smtpMaster.gdgocEmail || clubConfig?.email || 'gdgoc.itmbu@gmail.com';
-    activeAppPass = smtpMaster.gdgocAppPassword || smtpMaster.masterAppPassword;
   } else {
     senderEmail = smtpMaster.globalDefaultEmail || clubConfig?.email || 'aws.itmbu@gmail.com';
-    activeAppPass = smtpMaster.masterAppPassword;
   }
 
   const clubName = clubConfig?.name || 'ITMBU Student Community Chapter';
@@ -186,16 +108,21 @@ export async function sendDirectReactEmail({
       apiEndpoint = 'http://localhost:5000/api/send-offer-letter';
     }
 
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData?.session?.access_token;
+
     const backendRes = await fetch(apiEndpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {})
+      },
       body: JSON.stringify({
         recipientEmail: toEmail,
         recipientName: toName || member?.name,
         clubId: clubConfig?.id,
         clubName: clubName,
         senderEmail: senderEmail,
-        appPassword: activeAppPass,
         letterRefId: refId,
         roleType: member?.roleType,
         designation: member?.designation || member?.roleType,

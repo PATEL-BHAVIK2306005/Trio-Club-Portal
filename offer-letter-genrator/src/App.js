@@ -2,8 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import './App.css';
 import { INITIAL_TEAM_DATA, CLUB_CONFIGS } from './data/teamData';
 import OfficialJoiningLetter from './components/OfficialJoiningLetter';
-import TeamRosterGrid from './components/TeamRosterGrid';
-import LetterControls from './components/LetterControls';
+import LetterStudioShell from './components/letter-studio/LetterStudioShell';
 import BatchGeneratorModal from './components/BatchGeneratorModal';
 import AddMemberModal from './components/AddMemberModal';
 import BulkAddMemberModal from './components/BulkAddMemberModal';
@@ -24,6 +23,8 @@ import UserProfileModal from './components/UserProfileModal';
 import DatabaseStorageModal from './components/DatabaseStorageModal';
 import TreasurerFinanceHub from './components/finance/TreasurerFinanceHub.jsx';
 import DirectorsLeadsHub from './components/directors/DirectorsLeadsHub.jsx';
+import Sidebar from './components/layout/Sidebar';
+import TopBar from './components/layout/TopBar';
 import awsChipLogo from './assets/aws_chip_logo.png';
 import {
   LayoutDashboard,
@@ -103,8 +104,6 @@ const safeLocalStorageSet = (key, value) => {
 function App() {
   // Navigation View State: 'dashboard' | 'letter_studio' | 'certificate_studio' | 'team_management' | 'branding'
   const [currentView, setCurrentView] = useState('dashboard');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [letterStudioMobileTab, setLetterStudioMobileTab] = useState('letter'); // 'roster' | 'letter'
 
@@ -146,6 +145,10 @@ function App() {
   const [appTheme, setAppTheme] = useState(() => {
     return localStorage.getItem('itmbu_portal_theme') || localStorage.getItem('itmbu_auth_theme') || 'light';
   });
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', appTheme);
+  }, [appTheme]);
 
   const toggleAppTheme = () => {
     const nextTheme = appTheme === 'dark' ? 'light' : 'dark';
@@ -216,6 +219,17 @@ function App() {
     }
     return 'AWS_SBG';
   });
+
+  useEffect(() => {
+    const chapterLabel = CLUB_CONFIGS[activeOrg]?.shortName || activeOrg;
+    document.title = `The Club Query • ${chapterLabel}`;
+    const favicon = document.querySelector("link[rel~='icon']");
+    if (favicon) {
+      const color = activeOrg === 'AWS_SBG' ? '%23ff9900' : activeOrg === 'TECHNO_LAB' ? '%230f766e' : '%231d4ed8';
+      const letter = activeOrg === 'AWS_SBG' ? 'A' : activeOrg === 'TECHNO_LAB' ? 'T' : 'G';
+      favicon.href = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='${color}'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Inter,sans-serif' font-weight='700' font-size='18'>${letter}</text></svg>`;
+    }
+  }, [activeOrg]);
 
   // Data & Member State (Loaded instantly from localStorage with 0ms lag + Auto-healing corruption filter)
   const [members, setMembers] = useState(() => {
@@ -1562,529 +1576,78 @@ function App() {
   const availableChaptersList = Object.keys(CLUB_CONFIGS).filter(key => visibleChapters[key] !== false);
   const activeOrgMembersCount = members.filter(m => (m.organization || 'AWS_SBG') === activeOrg).length;
 
-  const filteredSearchMembers = searchQuery.trim()
-    ? members.filter(m => 
-        (m.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (m.role || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (m.position || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (m.department || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (m.letterRefId || '').toLowerCase().includes(searchQuery.toLowerCase())
-      ).slice(0, 6)
-    : [];
-
   return (
     <div className={`app-root theme-${activeOrg.toLowerCase().replace('_', '-')} donezo-theme-root app-theme-${appTheme} role-view-${userRole.toLowerCase()}`} data-theme={appTheme}>
-      <div className="donezo-app-layout">
-        
-        {/* MOBILE SIDEBAR BACKDROP OVERLAY */}
-        <div 
-          className={`donezo-sidebar-backdrop ${isMobileDrawerOpen ? 'open' : ''} no-print`} 
-          onClick={() => setIsMobileDrawerOpen(false)} 
-          aria-hidden="true"
+      <div className="donezo-app-layout" style={{ display: 'flex', minHeight: '100vh', background: 'var(--color-bg)', color: 'var(--color-text)' }}>
+        <Sidebar
+          activeOrg={activeOrg}
+          activeClub={activeClub}
+          activeClubLogo={activeClubLogo}
+          awsChipLogo={awsChipLogo}
+          itmbuLogo={itmbuLogo}
+          clubConfigs={CLUB_CONFIGS}
+          availableChaptersList={availableChaptersList}
+          onSwitchOrg={handleSwitchOrg}
+          currentView={currentView}
+          onSelectView={setCurrentView}
+          isMobileDrawerOpen={isMobileDrawerOpen}
+          onSetMobileDrawerOpen={setIsMobileDrawerOpen}
+          isAdmin={isAdmin}
+          isCoLeads={isCoLeads}
+          isDocProvider={isDocProvider}
+          isDeveloper={isDeveloper}
+          isCoreMember={isCoreMember}
+          rolePerspectiveBadge={rolePerspectiveBadge}
+          activeOrgMembersCount={activeOrgMembersCount}
+          certificatesCount={certificates.length}
+          dbConnected={dbConnected}
+          isSavingToDb={isSavingToDb}
+          onSyncDatabase={handleSyncDatabase}
+          onOpenQueries={() => setIsQueryModalOpen(true)}
+          onOpenSuperAdmin={() => setIsSuperAdminConsoleOpen(true)}
+          onOpenEmailDispatch={() => setIsCertifierEmailModalOpen(true)}
+          onOpenStorageModal={() => setIsStorageModalOpen(true)}
+          onOpenPublicVerify={() => {
+            setPublicVerifyId('DEMO-VERIFY');
+            if (typeof window !== 'undefined') window.history.pushState(null, '', `?verify=DEMO-VERIFY`);
+          }}
+          onLogout={handleLogout}
         />
 
-        {/* LEFT SIDEBAR NAVIGATION */}
-        <aside className={`donezo-sidebar ${isMobileDrawerOpen ? 'mobile-drawer-open' : ''} no-print`}>
-          
-          {/* Mobile Drawer Close Button */}
-          <button 
-            type="button" 
-            className="mobile-sidebar-close-btn no-print" 
-            onClick={() => setIsMobileDrawerOpen(false)}
-            aria-label="Close navigation menu"
-          >
-            <X size={20} />
-          </button>
-          
-          {/* Logo Brand Header */}
-          <div className="donezo-sidebar-brand" onClick={() => { setCurrentView('dashboard'); setIsMobileDrawerOpen(false); }}>
-            <div className="donezo-brand-icon">
-              {activeOrg === 'AWS_SBG' ? (
-                <img src={awsChipLogo} alt="AWS Builder Official" className="brand-official-logo-img" />
-              ) : activeClubLogo ? (
-                <img src={activeClubLogo} alt={activeClub.name} className="brand-official-logo-img" />
-              ) : itmbuLogo ? (
-                <img src={itmbuLogo} alt="ITMBU Logo" className="brand-official-logo-img" />
-              ) : (
-                <div className="brand-leaf-icon" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  {activeOrg === 'TECHNO_LAB' ? <Cpu size={18} /> : <Globe size={18} />}
-                </div>
-              )}
-            </div>
-            <div className="donezo-brand-text-block">
-              <span className="donezo-brand-name">Campus Core Link Club</span>
-              <span className="donezo-brand-sub" style={{ color: activeOrg === 'AWS_SBG' ? '#f59e0b' : (activeOrg === 'TECHNO_LAB' ? '#6366f1' : '#4285f4') }}>
-                ITM (sls) BARODA UNIVERSITY
-              </span>
-            </div>
-          </div>
-
-          {/* Single Active Chapter Display (Only 1 active chapter shown) */}
-          <div className="sidebar-chapter-switcher-box">
-            <div className="sidebar-switcher-header-row">
-              <span className="sidebar-switcher-label">ACTIVE CHAPTER</span>
-              <span className="sidebar-role-tag-pill" style={{ color: rolePerspectiveBadge.color, borderColor: rolePerspectiveBadge.color }}>
-                {rolePerspectiveBadge.tag}
-              </span>
-            </div>
-            <div className="sidebar-single-active-chapter-row">
-              <div className={`sidebar-chapter-chip active-single active-${activeOrg.toLowerCase().replace('_', '-')}`}>
-                <span className="chip-icon" style={{ display: 'inline-flex', alignItems: 'center' }}>
-                  {activeOrg === 'AWS_SBG' ? (
-                    <img src={awsChipLogo} alt="AWS" style={{ width: '18px', height: '18px', objectFit: 'contain', borderRadius: '4px' }} />
-                  ) : (activeOrg === 'TECHNO_LAB' ? <Cpu size={16} /> : <Globe size={16} />)}
-                </span>
-                <span className="chip-name">{activeClub.shortName}</span>
-                <span className="active-dot"></span>
-              </div>
-              {availableChaptersList.length > 1 && (
-                <button
-                  type="button"
-                  className="sidebar-chapter-switch-trigger"
-                  onClick={() => {
-                    const currentIndex = availableChaptersList.indexOf(activeOrg);
-                    const nextIndex = (currentIndex + 1) % availableChaptersList.length;
-                    handleSwitchOrg(availableChaptersList[nextIndex]);
-                  }}
-                  title="Switch to next active chapter"
-                >
-                  <span className="switch-icon">⇄</span>
-                  <span className="switch-label">Switch</span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Nav Section: MAIN MENU */}
-          <div className="sidebar-section-group">
-            <span className="sidebar-group-title">
-              {isAdmin ? 'MASTER NAVIGATION' : (isCoLeads ? 'CHAPTER OPERATIONS' : (isDocProvider ? 'DOCUMENT AUTHORITY' : (isDeveloper ? 'ENGINEERING & LAB' : 'MEMBER PORTAL')))}
-            </span>
-            
-            <nav className="sidebar-nav-list">
-              {/* Dashboard / Overview */}
-              <button
-                className={`sidebar-nav-item ${currentView === 'dashboard' ? 'active' : ''}`}
-                onClick={() => { setCurrentView('dashboard'); setIsMobileDrawerOpen(false); }}
-              >
-                <div className="nav-item-content">
-                  <LayoutDashboard size={18} className="nav-icon" />
-                  <span className="nav-label">{isCoreMember ? 'My Overview' : (isDeveloper ? 'Telemetry & Health' : 'Dashboard')}</span>
-                </div>
-              </button>
-
-              {/* Letter Studio / My Offer Letter (Admin, Doc Provider, Co-Leads, Core Member, Developer) */}
-              <button
-                className={`sidebar-nav-item ${currentView === 'letter_studio' ? 'active' : ''}`}
-                onClick={() => { setCurrentView('letter_studio'); setIsMobileDrawerOpen(false); }}
-              >
-                <div className="nav-item-content">
-                  <FileText size={18} className="nav-icon" />
-                  <span className="nav-label">
-                    {isCoreMember ? 'My Offer Letter' : (isDocProvider ? 'Joining Letter Studio' : (isDeveloper ? 'Letter Templates' : 'Letter Studio'))}
-                  </span>
-                </div>
-                <span className="nav-counter-badge">{isCoreMember ? 'Official' : `${activeOrgMembersCount || 12}+`}</span>
-              </button>
-
-              {/* Certificate Studio / My Certificates */}
-              <button
-                className={`sidebar-nav-item ${currentView === 'certificate_studio' ? 'active' : ''}`}
-                onClick={() => { setCurrentView('certificate_studio'); setIsMobileDrawerOpen(false); }}
-              >
-                <div className="nav-item-content">
-                  <Award size={18} className="nav-icon" />
-                  <span className="nav-label">
-                    {isCoreMember ? 'My Certificates' : (isDocProvider ? 'Certificate Authority' : (isDeveloper ? 'Cert Studio Engine' : 'Certificates'))}
-                  </span>
-                </div>
-                <span className="nav-counter-badge badge-soft">{certificates.length || 6}</span>
-              </button>
-
-              {/* Team Management / Campus Directory (Admin, Co-Leads, Doc Provider, Core Member) */}
-              {!isDeveloper && (
-                <button
-                  className={`sidebar-nav-item ${currentView === 'team_management' ? 'active' : ''}`}
-                  onClick={() => { setCurrentView('team_management'); setIsMobileDrawerOpen(false); }}
-                >
-                  <div className="nav-item-content">
-                    <Users size={18} className="nav-icon" />
-                    <span className="nav-label">{isCoreMember ? 'Campus Directory' : (isDocProvider ? 'Roster Verification' : 'Team Roster')}</span>
-                  </div>
-                </button>
-              )}
-
-
-              {/* Treasurer & Finance Hub (Admin & Co-Leads only) */}
-              {(isAdmin || isCoLeads) && (
-                <button
-                  className={`sidebar-nav-item ${currentView === 'finance_hub' ? 'active' : ''}`}
-                  onClick={() => { setCurrentView('finance_hub'); setIsMobileDrawerOpen(false); }}
-                  title="Treasurer & Finance Command Center (Swags, Budgets, Inflows, Hardware)"
-                  id="sidebar-treasurer-finance-btn"
-                >
-                  <div className="nav-item-content">
-                    <DollarSign size={18} className="nav-icon" style={{ color: '#f59e0b' }} />
-                    <span className="nav-label" style={{ fontWeight: 700, color: currentView === 'finance_hub' ? '#f59e0b' : undefined }}>Finance &amp; Swags</span>
-                  </div>
-                  <span className="nav-counter-badge" style={{ background: '#d97706', color: '#ffffff', fontWeight: 700, fontSize: '10.5px' }}>
-                    Audit Desk
-                  </span>
-                </button>
-              )}
-
-              {/* Branding Settings (Admin & Developer only) */}
-              {(isAdmin || isDeveloper) && (
-                <button
-                  className={`sidebar-nav-item ${currentView === 'branding' ? 'active' : ''}`}
-                  onClick={() => { setCurrentView('branding'); setIsMobileDrawerOpen(false); }}
-                >
-                  <div className="nav-item-content">
-                    <Palette size={18} className="nav-icon" style={{ color: '#06b6d4' }} />
-                    <span className="nav-label">{isDeveloper ? 'Theme & Feature Lab' : 'Branding'}</span>
-                  </div>
-                </button>
-              )}
-
-              {/* Club Queries & Live Discussion Hub (Available for ALL 5 roles) */}
-              <button
-                className="sidebar-nav-item"
-                onClick={() => { setIsQueryModalOpen(true); setIsMobileDrawerOpen(false); }}
-                title="Open Club Queries & Helpdesk Discussions"
-                id="sidebar-project-queries-btn"
-              >
-                <div className="nav-item-content">
-                  <MessageSquare size={18} className="nav-icon" style={{ color: '#ff9900' }} />
-                  <span className="nav-label" style={{ fontWeight: 600 }}>Club Queries</span>
-                </div>
-                <span className="nav-counter-badge" style={{ background: '#f59e0b', color: '#ffffff', fontWeight: 700, fontSize: '10.5px' }}>
-                  Helpdesk
-                </span>
-              </button>
-            </nav>
-          </div>
-
-          {/* Nav Section: GENERAL / ROLE TOOLS */}
-          <div className="sidebar-section-group">
-            <span className="sidebar-group-title">
-              {isAdmin ? 'ADMINISTRATION' : (isDocProvider ? 'LEGAL DISPATCH' : (isDeveloper ? 'DEVELOPER TOOLS' : 'VERIFICATION'))}
-            </span>
-            
-            <nav className="sidebar-nav-list">
-              {/* Super Admin Console (Admin Only) */}
-              {isAdmin && (
-                <button
-                  className="sidebar-nav-item"
-                  onClick={() => { setIsSuperAdminConsoleOpen(true); setIsMobileDrawerOpen(false); }}
-                  title="Open Universal Super Admin Console"
-                >
-                  <div className="nav-item-content">
-                    <Shield size={18} className="nav-icon" style={{ color: '#f59e0b' }} />
-                    <span className="nav-label" style={{ fontWeight: 700, color: '#f59e0b' }}>Super Admin</span>
-                  </div>
-                  <span className="nav-counter-badge" style={{ background: '#f59e0b', color: '#ffffff' }}>Root</span>
-                </button>
-              )}
-
-              {/* Email Dispatch (Document Provider & Admin) */}
-              {(isDocProvider || isAdmin) && (
-                <button
-                  className="sidebar-nav-item"
-                  onClick={() => { setIsCertifierEmailModalOpen(true); setIsMobileDrawerOpen(false); }}
-                  title="Open Email Dispatch & Certificate Issuer Modal"
-                >
-                  <div className="nav-item-content">
-                    <Mail size={18} className="nav-icon" style={{ color: '#10b981' }} />
-                    <span className="nav-label" style={{ fontWeight: 700, color: '#10b981' }}>Email Dispatch</span>
-                  </div>
-                </button>
-              )}
-
-              {/* Public QR Verification (Doc Provider, Core Member, Co-Leads) */}
-              {(isDocProvider || isCoreMember || isCoLeads) && (
-                <button
-                  className="sidebar-nav-item"
-                  onClick={() => {
-                    setPublicVerifyId('DEMO-VERIFY');
-                    if (typeof window !== 'undefined') window.history.pushState(null, '', `?verify=DEMO-VERIFY`);
-                    setIsMobileDrawerOpen(false);
-                  }}
-                  title="Public Certificate Verification Hub"
-                >
-                  <div className="nav-item-content">
-                    <QrCode size={18} className="nav-icon" style={{ color: '#38bdf8' }} />
-                    <span className="nav-label">Verify QR Credential</span>
-                  </div>
-                </button>
-              )}
-
-              {/* Realtime DB Sync & Storage Inspector (Admin & Developer) */}
-              {(isAdmin || isDeveloper) && (
-                <>
-                  <button
-                    className="sidebar-nav-item"
-                    onClick={() => { handleSyncDatabase(false); setIsMobileDrawerOpen(false); }}
-                    title="Sync database realtime"
-                  >
-                    <div className="nav-item-content">
-                      <RefreshCw size={18} className={`nav-icon ${isSavingToDb ? 'spin-anim' : ''}`} />
-                      <span className="nav-label">Sync Cloud DB</span>
-                    </div>
-                    <span className={`status-dot-mini ${dbConnected ? 'dot-green' : 'dot-red'}`}></span>
-                  </button>
-
-                  <button
-                    className="sidebar-nav-item"
-                    onClick={() => { setIsStorageModalOpen(true); setIsMobileDrawerOpen(false); }}
-                    title="Database Storage & Quota Inspector"
-                    style={{ background: 'rgba(99, 102, 241, 0.08)', borderColor: 'rgba(99, 102, 241, 0.2)' }}
-                  >
-                    <div className="nav-item-content">
-                      <Database size={18} className="nav-icon" style={{ color: '#818cf8' }} />
-                      <span className="nav-label" style={{ color: '#c7d2fe', fontWeight: 600 }}>DB Storage & Quota</span>
-                    </div>
-                    <span className="portal-badge-counter" style={{ background: '#4f46e5', fontSize: '10px', padding: '1px 6px' }}>
-                      500MB
-                    </span>
-                  </button>
-                </>
-              )}
-
-              {/* Logout */}
-              <button
-                className="sidebar-nav-item item-logout"
-                onClick={() => { handleLogout(); setIsMobileDrawerOpen(false); }}
-              >
-                <div className="nav-item-content">
-                  <LogOut size={18} className="nav-icon" />
-                  <span className="nav-label">Logout</span>
-                </div>
-              </button>
-            </nav>
-          </div>
-
-          {/* User Profile Card (Clickable & Role Perspective Adapted) */}
-          <div 
-            className="donezo-sidebar-user-card clickable-admin-card" 
-            onClick={() => {
-              setIsMobileDrawerOpen(false);
-              if (isSuperAdmin) setIsSuperAdminConsoleOpen(true);
-              else if (isCertifier) setIsCertifierEmailModalOpen(true);
-              else if (isStudent) setCurrentView('letter_studio');
-              else setCurrentView('branding');
-            }}
-            title={`Active Role: ${rolePerspectiveBadge.title} • Click to open role dashboard`}
-            id="sidebar-user-admin-card"
-          >
-            <div className="sidebar-user-avatar">
-              <img 
-                src={currentUser?.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(currentUser?.displayName || currentUser?.username || 'User')}`} 
-                alt="User" 
-              />
-              <span className="sidebar-avatar-admin-badge" style={{ background: rolePerspectiveBadge.color }}>
-                {rolePerspectiveBadge.icon}
-              </span>
-            </div>
-            <div className="sidebar-user-info">
-              <span className="sidebar-user-name">
-                {currentUser?.displayName || currentUser?.username || 'Bhavikkumar Patel'}
-              </span>
-              <span className="sidebar-user-role" style={{ color: rolePerspectiveBadge.color }}>
-                {rolePerspectiveBadge.title}
-              </span>
-            </div>
-            <div className="sidebar-user-card-action" title="Open Role Hub">
-              {isSuperAdmin ? <Shield size={16} className="sidebar-admin-icon" /> : <ChevronRight size={16} />}
-            </div>
-          </div>
-
-        </aside>
-
         {/* RIGHT MAIN CONTENT CONTAINER */}
-        <div className="donezo-main-column">
-          
-          {/* TOP ULTRA-CLEAN GLASS HEADER */}
-          <header className="donezo-top-header no-print">
-            
-            {/* Mobile Menu Hamburger + Brand Chip */}
-            <div className="header-mobile-left-cluster">
-              <button
-                type="button"
-                className="donezo-mobile-menu-btn no-print"
-                onClick={() => setIsMobileDrawerOpen(true)}
-                aria-label="Open Navigation Menu"
-                id="donezo-mobile-hamburger-btn"
-              >
-                <Menu size={20} />
-              </button>
-              <div className="header-mobile-brand-tag" onClick={() => setCurrentView('dashboard')}>
-                <span className="mobile-brand-pill" style={{ borderColor: activeClub.primaryColor || '#0284c7', color: activeClub.primaryColor || '#0284c7' }}>
-                  {activeClub.shortName}
-                </span>
-              </div>
-            </div>
-
-            {/* Search Bar with Shortcut ⌘F */}
-            <div className="donezo-header-search-wrapper">
-              <Search size={17} className="header-search-icon" />
-              <input
-                type="text"
-                className="donezo-header-search-input"
-                placeholder="Search task, member, or letter..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onFocus={() => setIsSearchFocused(true)}
-                onBlur={() => setTimeout(() => setIsSearchFocused(false), 250)}
-              />
-              <span className="header-search-badge">⌘F</span>
-
-              {/* Quick Search Results Dropdown */}
-              {isSearchFocused && searchQuery.trim() && (
-                <div className="search-results-floating-dropdown">
-                  <div className="search-dropdown-header">
-                    <span>Search Results ({filteredSearchMembers.length})</span>
-                  </div>
-                  {filteredSearchMembers.length > 0 ? (
-                    filteredSearchMembers.map((m) => (
-                      <div
-                        key={m._id || m.id || m.name}
-                        className="search-result-item"
-                        onMouseDown={() => {
-                          setSelectedMember(m);
-                          if (m.organization) setActiveOrg(m.organization);
-                          setCurrentView('letter_studio');
-                          setLetterStudioMobileTab('letter');
-                        }}
-                      >
-                        <div className="search-item-avatar">
-                          {m.name.charAt(0)}
-                        </div>
-                        <div className="search-item-info">
-                          <span className="search-name">{m.name}</span>
-                          <span className="search-sub">{m.position} • {m.department} ({m.organization || activeOrg})</span>
-                        </div>
-                        <ChevronRight size={14} className="search-arrow" />
-                      </div>
-                    ))
-                  ) : (
-                    <div className="search-empty-state">No members or tasks found</div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Header Right Actions */}
-            <div className="donezo-header-actions">
-              
-              {/* Dark / Light Theme Toggle Button */}
-              <button
-                className="header-circle-action-btn theme-toggle-btn"
-                onClick={toggleAppTheme}
-                title={`Switch to ${appTheme === 'dark' ? 'Light' : 'Dark'} Mode`}
-                id="header-theme-toggle-btn"
-              >
-                {appTheme === 'dark' ? (
-                  <Sun size={18} className="theme-icon-sun" />
-                ) : (
-                  <Moon size={18} className="theme-icon-moon" />
-                )}
-              </button>
-
-              {/* Role-Specific Hub / Action Button */}
-              {isSuperAdmin ? (
-                <button
-                  className="header-circle-action-btn header-admin-action-btn"
-                  onClick={() => setIsSuperAdminConsoleOpen(true)}
-                  title="Super Admin Universal Control Center & Settings"
-                  id="header-admin-console-btn"
-                >
-                  <Shield size={18} className="header-admin-shield-icon" />
-                  <span className="admin-status-dot"></span>
-                </button>
-              ) : isCertifier ? (
-                <button
-                  className="header-circle-action-btn header-certifier-action-btn"
-                  onClick={() => setIsCertifierEmailModalOpen(true)}
-                  title="Certificate Dispatch & Verification Desk"
-                  id="header-certifier-hub-btn"
-                >
-                  <Award size={18} style={{ color: '#10b981' }} />
-                </button>
-              ) : isStudent ? (
-                <button
-                  className="header-circle-action-btn header-student-action-btn"
-                  onClick={() => setCurrentView('letter_studio')}
-                  title="View & Download My Offer Letter"
-                  id="header-student-letter-btn"
-                >
-                  <FileText size={18} style={{ color: '#38bdf8' }} />
-                </button>
-              ) : (
-                <button
-                  className="header-circle-action-btn"
-                  onClick={() => setCurrentView('branding')}
-                  title="Chapter Configuration & Branding"
-                  id="header-chapter-config-btn"
-                >
-                  <Settings size={18} style={{ color: '#6366f1' }} />
-                </button>
-              )}
-
-              {/* Mail / Email Logs Action (Admin / Certifier / Staff) or QR Verify (Student) */}
-              {isStudent ? (
-                <button
-                  className="header-circle-action-btn"
-                  onClick={() => {
-                    setPublicVerifyId('DEMO-VERIFY');
-                    if (typeof window !== 'undefined') window.history.pushState(null, '', `?verify=DEMO-VERIFY`);
-                  }}
-                  title="Verify Certificate Credential"
-                >
-                  <QrCode size={17} />
-                </button>
-              ) : (
-                <button
-                  className="header-circle-action-btn"
-                  onClick={() => setIsCertifierEmailModalOpen(true)}
-                  title="Email Dispatch & Verification Modal"
-                >
-                  <Mail size={17} />
-                </button>
-              )}
-
-              {/* Compact User Profile Trigger: ONLY Icon and Drop Down arrow */}
-              <button 
-                type="button"
-                className="header-user-profile-trigger" 
-                onClick={() => setIsProfileModalOpen(true)}
-                title={`Executive Profile & Account (${rolePerspectiveBadge.title})`}
-                id="header-user-profile-btn"
-              >
-                <div className="header-avatar-circle" style={{ borderColor: rolePerspectiveBadge.color }}>
-                  {currentUser?.avatar ? (
-                    <img 
-                      src={currentUser.avatar} 
-                      alt="User" 
-                      className="header-avatar-img"
-                    />
-                  ) : (
-                    <img 
-                      src={`https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(currentUser?.displayName || currentUser?.username || 'User')}`} 
-                      alt="User" 
-                      className="header-avatar-img"
-                    />
-                  )}
-                  <span className="header-avatar-online-dot" style={{ background: rolePerspectiveBadge.color }} />
-                </div>
-                <ChevronDown size={14} className="header-profile-chevron" />
-              </button>
-
-            </div>
-
-          </header>
+        <div className="donezo-main-column" style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+          <TopBar
+            currentView={currentView}
+            activeOrg={activeOrg}
+            activeClub={activeClub}
+            appTheme={appTheme}
+            onToggleTheme={toggleAppTheme}
+            currentUser={currentUser}
+            rolePerspectiveBadge={rolePerspectiveBadge}
+            canAddMember={isAdmin || isCoLeads}
+            onOpenAddMember={() => setIsAddModalOpen(true)}
+            onOpenMobileDrawer={() => setIsMobileDrawerOpen(true)}
+            onOpenEmailDispatch={() => setIsCertifierEmailModalOpen(true)}
+            onOpenPublicVerify={() => {
+              setPublicVerifyId('DEMO-VERIFY');
+              if (typeof window !== 'undefined') window.history.pushState(null, '', `?verify=DEMO-VERIFY`);
+            }}
+            onOpenProfileModal={() => setIsProfileModalOpen(true)}
+            onOpenQueries={() => setIsQueryModalOpen(true)}
+            onLogout={handleLogout}
+            members={members}
+            certificates={certificates}
+            onSelectMemberForLetter={(m) => {
+              setSelectedMember(m);
+              setLetterStudioMobileTab('letter');
+            }}
+            onNavigateView={setCurrentView}
+            onSwitchOrg={handleSwitchOrg}
+            dbConnected={dbConnected}
+          />
 
           {/* VIEW RENDERERS CONTAINER */}
-          <div className="donezo-view-content-area">
+          <div className="donezo-view-content-area" role="main">
 
             {/* VIEW 0: DONEZO EXECUTIVE DASHBOARD */}
             {currentView === 'dashboard' && (
@@ -2111,134 +1674,88 @@ function App() {
 
             {/* VIEW 1: LETTER STUDIO VIEW */}
             {currentView === 'letter_studio' && (
-              <div className="letter-studio-wrapper no-print">
-                {/* Mobile Sub-Navigation Tabs for Letter Studio */}
-                <div className="letter-studio-mobile-tabs no-print">
-                  <button
-                    type="button"
-                    className={`ls-mobile-tab-btn ${letterStudioMobileTab === 'roster' ? 'active' : ''}`}
-                    onClick={() => setLetterStudioMobileTab('roster')}
-                  >
-                    <Users size={15} />
-                    <span>Team Roster ({activeOrgMembersCount})</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`ls-mobile-tab-btn ${letterStudioMobileTab === 'letter' ? 'active' : ''}`}
-                    onClick={() => setLetterStudioMobileTab('letter')}
-                  >
-                    <FileText size={15} />
-                    <span>Letter &amp; Canvas</span>
-                  </button>
-                </div>
-
-                <main className={`main-content-layout no-print mobile-view-${letterStudioMobileTab}`}>
-                  {/* Left Column: Team Roster Selector */}
-                  <aside className={`roster-column ${letterStudioMobileTab !== 'roster' ? 'mobile-hidden-tab' : ''}`}>
-                    <TeamRosterGrid
-                      members={members}
-                      activeOrg={activeOrg}
-                      currentUser={currentUser}
-                      selectedMember={currentActiveMember}
-                      onSelectMember={(member) => {
-                        setSelectedMember(member);
-                        setLetterStudioMobileTab('letter');
-                        if (isAWS) {
-                          setAwsLetterConfig(prev => ({ ...prev, letterRefId: member.letterRefId || '' }));
-                        } else if (isTechno) {
-                          setTechnoLetterConfig(prev => ({ ...prev, letterRefId: member.letterRefId || '' }));
-                        } else {
-                          setGdgocLetterConfig(prev => ({ ...prev, letterRefId: member.letterRefId || '' }));
-                        }
-                      }}
-                      onOpenAddMemberModal={() => setIsAddModalOpen(true)}
-                      onOpenBatchModal={() => setIsBatchModalOpen(true)}
-                      onOpenPromoteModal={(member) => {
-                        setPromotingMember(member);
-                        setIsPromoteModalOpen(true);
-                      }}
-                      onOpenEditModal={(member) => {
-                        setEditingMember(member);
-                        setIsEditModalOpen(true);
-                      }}
-                      onDeleteMember={handleDeleteMember}
-                    />
-                  </aside>
-
-                  {/* Center Column: Official Document Canvas & Letter Controls */}
-                  <section className={`document-column ${letterStudioMobileTab !== 'letter' ? 'mobile-hidden-tab' : ''}`}>
-                    <LetterControls
-                      member={currentActiveMember}
-                      config={activeLetterConfig}
-                      clubConfig={activeClub}
-                      onChangeConfig={(key, value) => {
-                        if (key === 'memberEmail' && currentActiveMember) {
-                          const memberId = currentActiveMember._id || currentActiveMember.id;
-                          const updatedMember = { ...currentActiveMember, email: value };
-                          setSelectedMember(updatedMember);
-                          setMembers(prev => {
-                            const next = prev.map(m => ((m._id && m._id === memberId) || (m.id && m.id === memberId) || (m.name === currentActiveMember.name && m.organization === activeOrg)) ? updatedMember : m);
-                            localStorage.setItem('offer_gen_members', JSON.stringify(next));
-                            return next;
-                          });
-                        }
-                        if (isAWS) {
-                          setAwsLetterConfig(prev => ({ ...prev, [key]: value }));
-                        } else if (isTechno) {
-                          setTechnoLetterConfig(prev => ({ ...prev, [key]: value }));
-                        } else {
-                          setGdgocLetterConfig(prev => ({ ...prev, [key]: value }));
-                        }
-                      }}
-                      onSaveConfig={() => handleSaveLetterConfig(activeOrg)}
-                      itmbuLogo={itmbuLogo}
-                      onUploadItmbuLogo={setItmbuLogo}
-                      clubLogo={activeClubLogo}
-                      onUploadClubLogo={(val) => {
-                        if (isAWS) setAwsClubLogo(val);
-                        else if (isTechno) setTechnoClubLogo(val);
-                        else setGdgocClubLogo(val);
-                      }}
-                      organizerSignatureImage={activeOrganizerSig}
-                      onUploadOrganizerSignature={(val) => {
-                        if (isAWS) setAwsOrganizerSig(val);
-                        else if (isTechno) setTechnoOrganizerSig(val);
-                        else setGdgocOrganizerSig(val);
-                      }}
-                      advisorSignatureImage={activeAdvisorSig}
-                      onUploadAdvisorSignature={(val) => {
-                        if (isAWS) setAwsAdvisorSig(val);
-                        else if (isTechno) setTechnoAdvisorSig(val);
-                        else setGdgocAdvisorSig(val);
-                      }}
-                      mentorSignatureImage={activeMentorSig}
-                      onUploadMentorSignature={(val) => {
-                        if (isAWS) setAwsMentorSig(val);
-                        else if (isTechno) setTechnoMentorSig(val);
-                        else setGdgocMentorSig(val);
-                      }}
-                      onPrint={handlePrint}
-                      onDownloadPdf={() => handleDownloadFhdPdf(currentActiveMember?.name)}
-                      onSendEmail={handleSendOfferLetterEmail}
-                    />
-
-                    <div className="letter-preview-viewport">
-                      <div className="letter-viewport-scaler">
-                        <OfficialJoiningLetter
-                          member={currentActiveMember}
-                          config={activeLetterConfig}
-                          clubConfig={activeClub}
-                          itmbuLogo={itmbuLogo}
-                          clubLogo={activeClubLogo}
-                          organizerSignatureImage={activeOrganizerSig}
-                          advisorSignatureImage={activeAdvisorSig}
-                          mentorSignatureImage={activeMentorSig}
-                        />
-                      </div>
-                    </div>
-                  </section>
-                </main>
-              </div>
+              <LetterStudioShell
+                members={members}
+                activeOrg={activeOrg}
+                activeClub={activeClub}
+                currentUser={currentUser}
+                selectedMember={currentActiveMember}
+                onSelectMember={(member) => {
+                  setSelectedMember(member);
+                  setLetterStudioMobileTab('letter');
+                  if (isAWS) {
+                    setAwsLetterConfig(prev => ({ ...prev, letterRefId: member.letterRefId || '' }));
+                  } else if (isTechno) {
+                    setTechnoLetterConfig(prev => ({ ...prev, letterRefId: member.letterRefId || '' }));
+                  } else {
+                    setGdgocLetterConfig(prev => ({ ...prev, letterRefId: member.letterRefId || '' }));
+                  }
+                }}
+                onOpenAddMemberModal={() => setIsAddModalOpen(true)}
+                onOpenBatchModal={() => setIsBatchModalOpen(true)}
+                onOpenPromoteModal={(member) => {
+                  setPromotingMember(member);
+                  setIsPromoteModalOpen(true);
+                }}
+                onOpenEditModal={(member) => {
+                  setEditingMember(member);
+                  setIsEditModalOpen(true);
+                }}
+                onDeleteMember={handleDeleteMember}
+                onMergeDuplicates={(primary, duplicates) => {
+                  duplicates.forEach(dup => handleDeleteMember(dup));
+                }}
+                letterConfig={activeLetterConfig}
+                onChangeConfig={(key, value) => {
+                  if (key === 'memberEmail' && currentActiveMember) {
+                    const memberId = currentActiveMember._id || currentActiveMember.id;
+                    const updatedMember = { ...currentActiveMember, email: value };
+                    setSelectedMember(updatedMember);
+                    setMembers(prev => {
+                      const next = prev.map(m => ((m._id && m._id === memberId) || (m.id && m.id === memberId) || (m.name === currentActiveMember.name && m.organization === activeOrg)) ? updatedMember : m);
+                      localStorage.setItem('offer_gen_members', JSON.stringify(next));
+                      return next;
+                    });
+                  }
+                  if (isAWS) {
+                    setAwsLetterConfig(prev => ({ ...prev, [key]: value }));
+                  } else if (isTechno) {
+                    setTechnoLetterConfig(prev => ({ ...prev, [key]: value }));
+                  } else {
+                    setGdgocLetterConfig(prev => ({ ...prev, [key]: value }));
+                  }
+                }}
+                onSaveConfig={() => handleSaveLetterConfig(activeOrg)}
+                itmbuLogo={itmbuLogo}
+                onUploadItmbuLogo={setItmbuLogo}
+                clubLogo={activeClubLogo}
+                onUploadClubLogo={(val) => {
+                  if (isAWS) setAwsClubLogo(val);
+                  else if (isTechno) setTechnoClubLogo(val);
+                  else setGdgocClubLogo(val);
+                }}
+                organizerSignatureImage={activeOrganizerSig}
+                onUploadOrganizerSignature={(val) => {
+                  if (isAWS) setAwsOrganizerSig(val);
+                  else if (isTechno) setTechnoOrganizerSig(val);
+                  else setGdgocOrganizerSig(val);
+                }}
+                advisorSignatureImage={activeAdvisorSig}
+                onUploadAdvisorSignature={(val) => {
+                  if (isAWS) setAwsAdvisorSig(val);
+                  else if (isTechno) setTechnoAdvisorSig(val);
+                  else setGdgocAdvisorSig(val);
+                }}
+                mentorSignatureImage={activeMentorSig}
+                onUploadMentorSignature={(val) => {
+                  if (isAWS) setAwsMentorSig(val);
+                  else if (isTechno) setTechnoMentorSig(val);
+                  else setGdgocMentorSig(val);
+                }}
+                onPrint={handlePrint}
+                onDownloadPdf={() => handleDownloadFhdPdf(currentActiveMember?.name)}
+                onSendEmail={handleSendOfferLetterEmail}
+              />
             )}
 
       {/* VIEW 2: CERTIFICATE AUTHORITY & EVENT CREDENTIAL STUDIO */}

@@ -1,21 +1,130 @@
 const nodemailer = require('nodemailer');
 
-module.exports = async (req, res) => {
-  // CORS Headers for cross-origin or same-origin calls
-  res.setHeader('Access-Control-Allow-Credentials', true);
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
-  res.setHeader(
-    'Access-Control-Allow-Headers',
-    'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version'
-  );
+const ALLOWED_ROLES = new Set(['admin', 'co_lead', 'legal_doc', 'faculty_advisor']);
+const RATE_WINDOW_MS = 60 * 1000;
+const RATE_LIMIT_MAX = 20;
+const rateBuckets = new Map();
 
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
+function applyCors(req, res) {
+  const allowedRaw = process.env.ALLOWED_ORIGINS || '';
+  const allowedOrigins = allowedRaw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const origin = req.headers.origin;
+
+  if (origin && allowedOrigins.length > 0 && allowedOrigins.includes(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  } else if (allowedOrigins.length === 0 && origin && /^http:\/\/localhost:\d+$/.test(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
   }
 
+  res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+}
+
+function isRateLimited(key) {
+  const now = Date.now();
+  const bucket = rateBuckets.get(key) || { count: 0, resetAt: now + RATE_WINDOW_MS };
+  if (now > bucket.resetAt) {
+    bucket.count = 0;
+    bucket.resetAt = now + RATE_WINDOW_MS;
+  }
+  bucket.count += 1;
+  rateBuckets.set(key, bucket);
+  return bucket.count > RATE_LIMIT_MAX;
+}
+
+function escapeHtml(value) {
+  if (value === null || value === undefined) return '';
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sanitizeEmailHtml(html) {
+  if (!html) return '';
+  return String(html)
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, '')
+    .replace(/<iframe[\s\S]*?>[\s\S]*?<\/iframe>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/javascript\s*:/gi, '');
+}
+
+async function verifySupabaseJwt(req) {
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) {
+    return { ok: false, status: 401, error: 'Missing Authorization Bearer token.' };
+  }
+  const token = authHeader.slice(7).trim();
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.REACT_APP_SUPABASE_URL;
+  const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.REACT_APP_SUPABASE_ANON_KEY;
+
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return { ok: false, status: 500, error: 'Server Supabase configuration is missing.' };
+  }
+
+  const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      apikey: supabaseAnonKey
+    }
+  });
+
+  if (!userRes.ok) {
+    return { ok: false, status: 401, error: 'Invalid or expired authentication token.' };
+  }
+  const user = await userRes.json();
+
+  const profileRes = await fetch(
+    `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(user.id)}&select=role,status,chapter_code&limit=1`,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        apikey: supabaseAnonKey
+      }
+    }
+  );
+
+  if (!profileRes.ok) {
+    return { ok: false, status: 403, error: 'Unable to verify user profile and role.' };
+  }
+  const profiles = await profileRes.json();
+  const profile = Array.isArray(profiles) ? profiles[0] : null;
+
+  if (!profile || profile.status !== 'active') {
+    return { ok: false, status: 403, error: 'Account is not active or pending admin approval.' };
+  }
+  if (!ALLOWED_ROLES.has(profile.role)) {
+    return { ok: false, status: 403, error: 'Insufficient role permissions to dispatch emails.' };
+  }
+
+  return { ok: true, user, profile };
+}
+
+module.exports = async (req, res) => {
+  applyCors(req, res);
+
+  if (req.method === 'OPTIONS') {
+    return res.status(204).end();
+  }
   if (req.method !== 'POST') {
     return res.status(405).json({ success: false, error: 'Method Not Allowed' });
+  }
+
+  const auth = await verifySupabaseJwt(req);
+  if (!auth.ok) {
+    return res.status(auth.status).json({ success: false, error: auth.error });
+  }
+
+  const rateKey = `${auth.user.id}:${req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'local'}`;
+  if (isRateLimited(rateKey)) {
+    return res.status(429).json({ success: false, error: 'Too many email requests. Please wait a minute.' });
   }
 
   try {
@@ -24,79 +133,61 @@ module.exports = async (req, res) => {
       recipientName,
       clubId,
       clubName,
-      senderEmail,
       letterRefId,
-      roleType,
-      designation,
-      department,
-      tenure,
       subject,
       htmlBody,
       plainText,
-      pdfBase64,
-      customNote
+      pdfBase64
     } = req.body || {};
 
-    if (!recipientEmail || !recipientEmail.includes('@')) {
-      return res.status(400).json({ success: false, error: 'Valid recipient email is required' });
+    if (!recipientEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(recipientEmail))) {
+      return res.status(400).json({ success: false, error: 'Valid recipient email is required.' });
     }
 
-    // Determine official club sender & credentials
-    const MASTER_DEFAULT_USER = process.env.AWS_EMAIL_USER || 'aws.itmbu@gmail.com';
-
-    const clientPass = (req.body?.appPassword || '').replace(/\s+/g, '');
-    const masterPass = clientPass || process.env.AWS_EMAIL_PASS || process.env.EMAIL_PASS || process.env.SMTP_PASS || '';
-    const masterUser = process.env.AWS_EMAIL_USER || process.env.EMAIL_USER || MASTER_DEFAULT_USER;
-
-    let officialSender = '';
     let authUser = '';
     let authPass = '';
 
     if (clubId === 'AWS_SBG') {
-      officialSender = senderEmail || 'aws.itmbu@gmail.com';
-      authUser = process.env.AWS_EMAIL_USER || officialSender || masterUser;
-      authPass = clientPass || process.env.AWS_EMAIL_PASS || masterPass;
+      authUser = process.env.AWS_EMAIL_USER || '';
+      authPass = process.env.AWS_EMAIL_PASS || '';
     } else if (clubId === 'TECHNO_LAB') {
-      officialSender = senderEmail || 'technolabclub25@gmail.com';
-      authUser = process.env.TECHNO_EMAIL_USER || officialSender || masterUser;
-      authPass = clientPass || process.env.TECHNO_EMAIL_PASS || masterPass;
+      authUser = process.env.TECHNO_EMAIL_USER || '';
+      authPass = process.env.TECHNO_EMAIL_PASS || '';
     } else if (clubId === 'GDGOC') {
-      officialSender = senderEmail || 'gdgoc.itmbu@gmail.com';
-      authUser = process.env.GDGOC_EMAIL_USER || officialSender || masterUser;
-      authPass = clientPass || process.env.GDGOC_EMAIL_PASS || masterPass;
+      authUser = process.env.GDGOC_EMAIL_USER || '';
+      authPass = process.env.GDGOC_EMAIL_PASS || '';
     } else {
-      officialSender = senderEmail || masterUser;
-      authUser = officialSender || masterUser;
-      authPass = clientPass || masterPass;
+      authUser = process.env.AWS_EMAIL_USER || process.env.EMAIL_USER || '';
+      authPass = process.env.AWS_EMAIL_PASS || process.env.EMAIL_PASS || '';
     }
 
-    const emailSubject = subject || `Official Appointment & Joining Letter | ${clubName || 'ITMBU Student Chapter'} [${letterRefId || '2026'}]`;
+    if (!authUser || !authPass) {
+      return res.status(503).json({
+        success: false,
+        dispatched: false,
+        error: 'Server SMTP credentials are not configured in environment variables.'
+      });
+    }
 
-    // Prepare PDF attachment if base64 provided
+    const emailSubject = String(
+      subject || `Official Correspondence | ${clubName || 'ITMBU Student Chapter'} [${letterRefId || '2026'}]`
+    ).slice(0, 200);
+
     const attachments = [];
     if (pdfBase64) {
-      try {
-        const cleanBase64 = pdfBase64.replace(/^data:application\/pdf;.*?base64,/, '').replace(/^data:.*?;base64,/, '');
-        const pdfBuffer = Buffer.from(cleanBase64, 'base64');
-        const safeName = (recipientName || 'Candidate').replace(/[^a-zA-Z0-9_-]/g, '_');
-        attachments.push({
-          filename: `Official_Joining_Letter_${safeName}_${letterRefId || '2026'}.pdf`,
-          content: pdfBuffer,
-          contentType: 'application/pdf'
-        });
-      } catch (pdfErr) {
-        console.warn('[Vercel Serverless PDF Attachment Buffer Warning]:', pdfErr.message);
+      const cleanBase64 = String(pdfBase64)
+        .replace(/^data:application\/pdf;.*?base64,/, '')
+        .replace(/^data:.*?;base64,/, '');
+      const pdfBuffer = Buffer.from(cleanBase64, 'base64');
+      if (pdfBuffer.length > 10 * 1024 * 1024) {
+        return res.status(413).json({ success: false, error: 'PDF attachment exceeds 10 MB limit.' });
       }
-    }
-
-    if (!authPass) {
-      return res.status(200).json({
-        success: true,
-        dispatched: false,
-        message: 'No Gmail App Password configured in Vercel Environment Variables or SuperAdmin Vault.',
-        sender: authUser || officialSender,
-        recipient: recipientEmail,
-        timestamp: new Date().toISOString()
+      const safeName = String(recipientName || 'Candidate').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const safeRef = String(letterRefId || '2026').replace(/[^a-zA-Z0-9_-]/g, '_');
+      attachments.push({
+        filename: `Official_Document_${safeName}_${safeRef}.pdf`,
+        content: pdfBuffer,
+        contentType: 'application/pdf'
       });
     }
 
@@ -107,36 +198,36 @@ module.exports = async (req, res) => {
       secure: true,
       auth: {
         user: authUser,
-        pass: authPass.replace(/\s+/g, '') // sanitize 16-char app password spaces
+        pass: String(authPass).replace(/\s+/g, '')
       }
     });
 
-    const mailOptions = {
-      from: `"${clubName || 'ITMBU Student Chapter'}" <${authUser}>`,
-      to: recipientEmail,
-      subject: emailSubject,
-      text: plainText,
-      html: htmlBody,
-      attachments: attachments
-    };
+    const safeHtml = sanitizeEmailHtml(htmlBody || `<p>Official document attached for ${escapeHtml(recipientName || recipientEmail)}.</p>`);
 
-    const info = await transporter.sendMail(mailOptions);
+    const info = await transporter.sendMail({
+      from: `"${String(clubName || 'ITMBU Student Chapter').replace(/["\r\n]/g, '')}" <${authUser}>`,
+      to: String(recipientEmail).trim(),
+      subject: emailSubject,
+      text: plainText ? String(plainText) : undefined,
+      html: safeHtml,
+      attachments
+    });
 
     return res.status(200).json({
       success: true,
       dispatched: true,
-      message: `Offer Letter email successfully delivered to ${recipientEmail} from ${authUser}`,
+      message: `Email delivered to ${recipientEmail}.`,
       messageId: info.messageId,
       sender: authUser,
       recipient: recipientEmail,
       timestamp: new Date().toISOString()
     });
   } catch (err) {
-    console.error('Vercel Nodemailer Error:', err);
+    console.error('[send-offer-letter] SMTP dispatch error:', err.message);
     return res.status(500).json({
       success: false,
       dispatched: false,
-      error: err.message || 'Internal Server Error'
+      error: 'Failed to dispatch email.'
     });
   }
 };

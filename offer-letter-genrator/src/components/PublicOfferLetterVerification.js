@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import OfficialJoiningLetter from './OfficialJoiningLetter';
 import { CLUB_CONFIGS } from '../data/teamData';
+import { supabase } from '../lib/supabaseClient';
 
 export default function PublicOfferLetterVerification({
   letterRefId,
@@ -12,14 +13,43 @@ export default function PublicOfferLetterVerification({
   onNavigateHome
 }) {
   const [copied, setCopied] = useState(false);
+  const [verifiedRecord, setVerifiedRecord] = useState(null);
 
-  // Find the member matching letterRefId or _id or id
-  const targetMember = members.find(m => 
+  useEffect(() => {
+    let active = true;
+    async function verifyViaRpc() {
+      if (!letterRefId || !supabase) return;
+      try {
+        const { data, error } = await supabase.rpc('verify_offer_letter', { p_ref_id: letterRefId });
+        if (!error && data && active) {
+          const row = Array.isArray(data) ? data[0] : data;
+          if (row) setVerifiedRecord(row);
+        }
+      } catch {
+        // fallback to local members if offline
+      }
+    }
+    verifyViaRpc();
+    return () => { active = false; };
+  }, [letterRefId]);
+
+  const localMember = members.find(m =>
     (m.letterRefId && m.letterRefId.toLowerCase() === letterRefId.toLowerCase()) ||
     (m._id && m._id.toLowerCase() === letterRefId.toLowerCase()) ||
-    (m.id && m.id.toLowerCase() === letterRefId.toLowerCase()) ||
-    (m.name && m.name.toLowerCase().replace(/[^a-z0-9]/g, '-') === letterRefId.toLowerCase())
+    (m.id && m.id.toLowerCase() === letterRefId.toLowerCase())
   );
+
+  const targetMember = verifiedRecord
+    ? {
+        name: verifiedRecord.full_name || verifiedRecord.name,
+        letterRefId: verifiedRecord.letter_ref_id || letterRefId,
+        designation: verifiedRecord.designation,
+        department: verifiedRecord.department,
+        organization: verifiedRecord.chapter_code || 'AWS_SBG',
+        issueDate: verifiedRecord.issued_date || verifiedRecord.joined_date || null,
+        tenure: verifiedRecord.tenure || 'Academic Year 2026 – 2027'
+      }
+    : localMember;
 
   const orgKey = targetMember?.organization || 'AWS_SBG';
   const clubConfig = CLUB_CONFIGS[orgKey] || CLUB_CONFIGS.AWS_SBG;
@@ -193,8 +223,8 @@ export default function PublicOfferLetterVerification({
         <OfficialJoiningLetter
           member={targetMember}
           config={{
-            issueDate: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
-            tenure: 'Academic Year 2026 – 2027',
+            issueDate: targetMember.issueDate || targetMember.joiningDate || 'Recorded in Registry',
+            tenure: targetMember.tenure || 'Academic Year 2026 – 2027',
             letterRefId: targetMember.letterRefId || letterRefId
           }}
           clubConfig={clubConfig}

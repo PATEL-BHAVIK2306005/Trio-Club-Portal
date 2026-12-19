@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import DOMPurify from 'dompurify';
 import Swal from 'sweetalert2';
 import { sendDirectReactEmail, getEmailConfig, saveEmailConfig, getMasterSmtpConfig } from '../services/reactEmailService';
 
@@ -695,7 +696,7 @@ ITM (sls) Baroda University, Vadodara
               {/* Embedded Live HTML Preview */}
               <div className="certifier-preview-frame">
                 <div 
-                  dangerouslySetInnerHTML={{ __html: certifierHtml }} 
+                  dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(certifierHtml) }} 
                   style={{ width: '100%', maxWidth: '620px' }}
                 />
               </div>

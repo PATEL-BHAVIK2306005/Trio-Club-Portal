@@ -132,7 +132,7 @@ export default function LetterControls({
   config,
   clubConfig = CLUB_CONFIGS.AWS_SBG,
   onChangeConfig,
-  onSaveConfig,
+  onEditMemberInRoster,
   itmbuLogo,
   onUploadItmbuLogo,
   clubLogo,
@@ -142,17 +142,13 @@ export default function LetterControls({
   advisorSignatureImage,
   onUploadAdvisorSignature,
   mentorSignatureImage,
-  onUploadMentorSignature,
-  onPrint,
-  onDownloadPdf,
-  onSendEmail
+  onUploadMentorSignature
 }) {
   const organizerSigInputRef = useRef(null);
   const advisorSigInputRef = useRef(null);
   const mentorSigInputRef = useRef(null);
 
   const [activeTab, setActiveTab] = useState('fields'); // 'fields', 'signatures'
-  const [saveSuccess, setSaveSuccess] = useState(false);
 
   const handleFileUpload = (e, callback) => {
     const file = e.target.files[0];
@@ -165,84 +161,8 @@ export default function LetterControls({
     }
   };
 
-  const handleSave = () => {
-    if (onSaveConfig) {
-      onSaveConfig();
-    }
-    setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 3000);
-  };
-
-  const isAWS = clubConfig.id === 'AWS_SBG';
-  const isTechno = clubConfig.id === 'TECHNO_LAB';
-
-  const getThemeClass = () => {
-    if (isAWS) return 'btn-aws-primary';
-    if (isTechno) return 'btn-techno-primary';
-    return 'btn-gdgoc-primary';
-  };
-
   return (
-    <div className="controls-panel">
-      {/* Controls Header */}
-      <div className="controls-header">
-        <div className="controls-title-group">
-          <div className="controls-header-badge-row">
-            <span className="chapter-pill-indicator">
-              {clubConfig.shortName}
-            </span>
-            <span className="member-target-pill">
-              {member ? member.name : 'Select Member'}
-            </span>
-          </div>
-          <h3 className="controls-title">Letter Customization &amp; Signatures</h3>
-        </div>
-
-        <div className="letter-header-actions">
-          {saveSuccess && (
-            <span className="save-success-tag">
-              <Icons.Check /> Settings Saved
-            </span>
-          )}
-          <button
-            type="button"
-            className="btn-letter-action btn-action-outline"
-            onClick={handleSave}
-            title="Save letterhead customization to memory & cloud storage"
-          >
-            <Icons.Save />
-            <span>Save Settings</span>
-          </button>
-          <button 
-            type="button"
-            className="btn-letter-action btn-action-email" 
-            onClick={onSendEmail} 
-            title={`Send official appointment letter to ${member ? member.name : 'member'} from official club email (${clubConfig.email})`}
-          >
-            <Icons.Mail />
-            <span>Send via Mail</span>
-          </button>
-          <button 
-            type="button"
-            className="btn-letter-action btn-action-outline" 
-            onClick={onPrint} 
-            title="Quick print or standard system PDF dialog"
-          >
-            <Icons.Printer />
-            <span>Print</span>
-          </button>
-          <button 
-            type="button"
-            className={`btn-letter-action btn-action-primary ${getThemeClass()}`} 
-            onClick={onDownloadPdf} 
-            title="Download direct high-resolution Full HD PDF document"
-          >
-            <Icons.Download />
-            <span>Download FHD PDF</span>
-          </button>
-        </div>
-      </div>
-
+    <div className="controls-panel" style={{ borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)', background: 'var(--color-surface)' }}>
       {/* Control Tabs */}
       <div className="controls-subtabs">
         <button
@@ -275,13 +195,10 @@ export default function LetterControls({
                 <div className="section-header-left">
                   <span className="section-icon-badge"><Icons.Edit /></span>
                   <div>
-                    <h4 className="section-card-title">Live Editable Attributes</h4>
-                    <span className="section-card-desc">Changes here update the appointment letter instantly in real time</span>
+                    <h4 className="section-card-title">Letterhead &amp; Contact Attributes</h4>
+                    <span className="section-card-desc">Edits update the live preview automatically</span>
                   </div>
                 </div>
-                <span className="live-sync-pill">
-                  <span className="pulse-dot-live"></span> Live Sync Active
-                </span>
               </div>
 
               <div className="fields-grid-3col">
@@ -289,7 +206,6 @@ export default function LetterControls({
                 <div className="form-group-clean">
                   <label className="clean-label">
                     <span className="label-with-icon"><Icons.Calendar /> Issue Date</span>
-                    <span className="clean-badge-live">Live</span>
                   </label>
                   <input
                     type="text"
@@ -304,7 +220,6 @@ export default function LetterControls({
                 <div className="form-group-clean">
                   <label className="clean-label">
                     <span className="label-with-icon"><Icons.Send /> Chapter Contact Email</span>
-                    <span className="clean-badge-live">Live</span>
                   </label>
                   <input
                     type="email"
@@ -319,7 +234,6 @@ export default function LetterControls({
                 <div className="form-group-clean">
                   <label className="clean-label">
                     <span className="label-with-icon"><Icons.Student /> Recipient Student Email</span>
-                    <span className="clean-badge-live">Live</span>
                   </label>
                   <input
                     type="email"
@@ -334,7 +248,6 @@ export default function LetterControls({
                 <div className="form-group-clean full-width-col">
                   <label className="clean-label">
                     <span className="label-with-icon"><Icons.Tag /> Letterhead Chapter Subtitle &amp; Affiliation Line</span>
-                    <span className="clean-badge-live">Live</span>
                   </label>
                   <input
                     type="text"
@@ -353,19 +266,27 @@ export default function LetterControls({
                 <div className="section-header-left">
                   <span className="section-icon-badge badge-locked"><Icons.Lock /></span>
                   <div>
-                    <h4 className="section-card-title">Member &amp; Tenure Specifications</h4>
-                    <span className="section-card-desc">Populated automatically from team roster and chapter configuration</span>
+                    <h4 className="section-card-title">Roster-Locked Specifications</h4>
+                    <span className="section-card-desc">Read-only fields synced from the member record</span>
                   </div>
                 </div>
-                <span className="roster-sync-pill">Roster Linked</span>
+                {member && onEditMemberInRoster && (
+                  <button
+                    type="button"
+                    className="cq-edit-roster-link"
+                    onClick={() => onEditMemberInRoster(member)}
+                  >
+                    Edit in roster
+                  </button>
+                )}
               </div>
 
               <div className="meta-tiles-grid">
                 {/* TILE 1: REFERENCE NUMBER */}
-                <div className="meta-spec-tile">
+                <div className="meta-spec-tile cq-locked-field">
                   <div className="tile-top-row">
                     <span className="tile-label"><Icons.Hash /> Reference Number</span>
-                    <span className="tile-lock-icon"><Icons.Lock /></span>
+                    <span className="tile-lock-icon" title="Locked — Edit in roster"><Icons.Lock /></span>
                   </div>
                   <div className="tile-value-text">
                     {member ? (member.letterRefId || `${clubConfig.refPrefix}-${member._id?.substring(0, 5) || '001'}`) : (config.letterRefId || 'AWS-SBG/ITMBU/2026-27/JL-LEAD-01')}
@@ -373,10 +294,10 @@ export default function LetterControls({
                 </div>
 
                 {/* TILE 2: DESIGNATION */}
-                <div className="meta-spec-tile">
+                <div className="meta-spec-tile cq-locked-field">
                   <div className="tile-top-row">
                     <span className="tile-label"><Icons.Briefcase /> Designation</span>
-                    <span className="tile-lock-icon"><Icons.Lock /></span>
+                    <span className="tile-lock-icon" title="Locked — Edit in roster"><Icons.Lock /></span>
                   </div>
                   <div className="tile-value-text">
                     {member?.designation || 'AWS SBG Leader / Organizer at ITMBU'}
@@ -384,10 +305,10 @@ export default function LetterControls({
                 </div>
 
                 {/* TILE 3: DEPARTMENT / WING */}
-                <div className="meta-spec-tile">
+                <div className="meta-spec-tile cq-locked-field">
                   <div className="tile-top-row">
                     <span className="tile-label"><Icons.Layers /> Department / Wing</span>
-                    <span className="tile-lock-icon"><Icons.Lock /></span>
+                    <span className="tile-lock-icon" title="Locked — Edit in roster"><Icons.Lock /></span>
                   </div>
                   <div className="tile-value-text">
                     {member?.department || 'Core Leadership'}
@@ -395,33 +316,16 @@ export default function LetterControls({
                 </div>
 
                 {/* TILE 4: ACADEMIC TENURE */}
-                <div className="meta-spec-tile">
+                <div className="meta-spec-tile cq-locked-field">
                   <div className="tile-top-row">
                     <span className="tile-label"><Icons.Clock /> Academic Tenure</span>
-                    <span className="tile-lock-icon"><Icons.Lock /></span>
+                    <span className="tile-lock-icon" title="Locked — Edit in roster"><Icons.Lock /></span>
                   </div>
                   <div className="tile-value-text">
                     {config.tenure || clubConfig.academicYear || 'Academic Year 2026 – 2027'}
                   </div>
                 </div>
               </div>
-            </div>
-
-            {/* QUICK SAVE BAR */}
-            <div className="controls-bottom-save-bar">
-              {saveSuccess && (
-                <span className="save-success-tag">
-                  <Icons.Check /> Letterhead Configuration Saved Successfully!
-                </span>
-              )}
-              <button
-                type="button"
-                className="btn-save-letterhead"
-                onClick={handleSave}
-              >
-                <Icons.Save />
-                <span>Save Letterhead Configuration</span>
-              </button>
             </div>
           </div>
         )}

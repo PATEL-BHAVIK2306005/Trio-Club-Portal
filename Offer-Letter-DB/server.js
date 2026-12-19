@@ -11,10 +11,70 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/aws_sbg_itmbu';
 
-// Middleware with high payload limit for base64 image/signature uploads (100MB)
-app.use(cors());
-app.use(express.json({ limit: '100mb' }));
-app.use(express.urlencoded({ limit: '100mb', extended: true, parameterLimit: 100000 }));
+// Restricted CORS & Rate Limiting
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'http://localhost:3000,http://localhost:5173')
+  .split(',')
+  .map(s => s.trim())
+  .filter(Boolean);
+
+app.use(cors({
+  origin: (origin, cb) => {
+    if (!origin || ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
+    return cb(new Error('CORS origin not allowed'));
+  }
+}));
+
+const rateBuckets = new Map();
+app.use((req, res, next) => {
+  const ip = req.ip || 'unknown';
+  const now = Date.now();
+  const bucket = rateBuckets.get(ip) || { count: 0, resetAt: now + 60000 };
+  if (now > bucket.resetAt) {
+    bucket.count = 0;
+    bucket.resetAt = now + 60000;
+  }
+  bucket.count += 1;
+  rateBuckets.set(ip, bucket);
+  if (bucket.count > 120) return res.status(429).json({ success: false, error: 'Too many requests' });
+  return next();
+});
+
+async function requireSupabaseRole(req, res, next, allowedRoles = ['admin', 'co_lead']) {
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ success: false, error: 'Missing Authorization Bearer token' });
+  }
+  const token = authHeader.slice(7).trim();
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.REACT_APP_SUPABASE_URL;
+  const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || process.env.REACT_APP_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return res.status(500).json({ success: false, error: 'Server Supabase configuration missing' });
+  }
+  try {
+    const userRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      headers: { Authorization: `Bearer ${token}`, apikey: supabaseAnonKey }
+    });
+    if (!userRes.ok) return res.status(401).json({ success: false, error: 'Invalid token' });
+    const user = await userRes.json();
+    const profRes = await fetch(
+      `${supabaseUrl}/rest/v1/profiles?id=eq.${encodeURIComponent(user.id)}&select=role,status&limit=1`,
+      { headers: { Authorization: `Bearer ${token}`, apikey: supabaseAnonKey } }
+    );
+    const profiles = profRes.ok ? await profRes.json() : [];
+    const profile = Array.isArray(profiles) ? profiles[0] : null;
+    if (!profile || profile.status !== 'active' || !allowedRoles.includes(profile.role)) {
+      return res.status(403).json({ success: false, error: 'Forbidden: insufficient role permissions' });
+    }
+    req.authUser = user;
+    req.authProfile = profile;
+    return next();
+  } catch (err) {
+    return res.status(500).json({ success: false, error: 'Auth verification failed' });
+  }
+}
+
+app.use(express.json({ limit: '25mb' }));
+app.use(express.urlencoded({ limit: '25mb', extended: true, parameterLimit: 100000 }));
 
 // 1. Get all members (optionally filtered by organization, department, search)
 app.get('/api/members', async (req, res) => {
@@ -91,14 +151,17 @@ app.delete('/api/members/:id', async (req, res) => {
   }
 });
 
-// 6. Reseed Database endpoint
-app.post('/api/seed', async (req, res) => {
+// 6. Reseed Database endpoint (Gated to admin JWT + typed confirmation)
+app.post('/api/seed', (req, res, next) => requireSupabaseRole(req, res, next, ['admin']), async (req, res) => {
+  if (req.body?.confirmText !== 'RESEED_DATABASE') {
+    return res.status(400).json({ success: false, error: 'Typed confirmation "RESEED_DATABASE" is required.' });
+  }
   try {
     await Member.deleteMany({});
     const inserted = await Member.insertMany(seedMembers);
     res.json({
       success: true,
-      message: `Database reseeded with ${inserted.length} members!`,
+      message: `Database reseeded with ${inserted.length} members by ${req.authUser?.email}!`,
       data: inserted
     });
   } catch (err) {

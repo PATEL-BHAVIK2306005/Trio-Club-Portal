@@ -4,11 +4,9 @@
  * plus AI-powered unique event idea generation for campus club chapters.
  */
 
-// Storage keys
+// Storage keys (non-secret cache only; API keys live strictly on server)
 const STORAGE_KEYS = {
-  NEWS_API_KEY: 'the_club_query_news_api_key',
-  OPENAI_API_KEY: 'the_club_query_openai_api_key',
-  AI_PROVIDER: 'the_club_query_ai_provider', // 'free_opensource' | 'openai' | 'groq' | 'openrouter'
+  AI_PROVIDER: 'the_club_query_ai_provider',
   CACHED_NEWS: 'the_club_query_cached_news',
   CACHED_NEWS_TIME: 'the_club_query_cached_news_time'
 };
@@ -95,19 +93,17 @@ const FALLBACK_NEWS = [
   }
 ];
 
-// Helper to get stored keys
+// Helper to get non-secret provider preference
 export const getStoredKeys = () => {
   return {
-    newsApiKey: localStorage.getItem(STORAGE_KEYS.NEWS_API_KEY) || '',
-    openaiApiKey: localStorage.getItem(STORAGE_KEYS.OPENAI_API_KEY) || '',
+    newsApiKey: '',
+    openaiApiKey: '',
     aiProvider: localStorage.getItem(STORAGE_KEYS.AI_PROVIDER) || 'free_opensource'
   };
 };
 
-// Helper to save stored keys
-export const saveStoredKeys = ({ newsApiKey, openaiApiKey, aiProvider }) => {
-  if (newsApiKey !== undefined) localStorage.setItem(STORAGE_KEYS.NEWS_API_KEY, newsApiKey.trim());
-  if (openaiApiKey !== undefined) localStorage.setItem(STORAGE_KEYS.OPENAI_API_KEY, openaiApiKey.trim());
+// Helper to save non-secret provider preference
+export const saveStoredKeys = ({ aiProvider }) => {
   if (aiProvider !== undefined) localStorage.setItem(STORAGE_KEYS.AI_PROVIDER, aiProvider);
 };
 
@@ -130,50 +126,19 @@ export const fetchLiveTechNews = async (category = 'ALL', forceRefresh = false) 
     }
   }
 
-  const { newsApiKey } = getStoredKeys();
   let freshArticles = [];
 
-  // If user provided a NewsAPI / GNews key
-  if (newsApiKey && newsApiKey.length > 10) {
-    try {
-      const query = 'AWS cloud OR Google developer OR open source AI';
-      const res = await fetch(`https://newsapi.org/v2/everything?q=${encodeURIComponent(query)}&language=en&sortBy=publishedAt&pageSize=12&apiKey=${newsApiKey}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data.articles && data.articles.length > 0) {
-          freshArticles = data.articles.map((a, idx) => {
-            let cat = 'AI';
-            let tag = '🤖 Open Source AI';
-            let tagColor = '#10b981';
-            const text = (a.title + ' ' + (a.description || '')).toLowerCase();
-            if (text.includes('aws') || text.includes('amazon')) {
-              cat = 'AWS';
-              tag = '☁️ AWS Cloud';
-              tagColor = '#ff9900';
-            } else if (text.includes('google') || text.includes('gdg') || text.includes('android')) {
-              cat = 'GDGOC';
-              tag = '🌐 GDGoC & Google';
-              tagColor = '#4285f4';
-            }
-            return {
-              id: `newsapi-${idx}`,
-              category: cat,
-              title: a.title,
-              description: a.description || 'Click to read complete breakdown from source.',
-              source: a.source?.name || 'Tech News Network',
-              sourceUrl: a.url,
-              publishedAt: a.publishedAt || new Date().toISOString(),
-              tag,
-              tagColor,
-              readTime: '3 min read',
-              imageUrl: a.urlToImage || FALLBACK_NEWS[idx % FALLBACK_NEWS.length].imageUrl
-            };
-          });
-        }
+  // 1. Fetch via serverless /api/news (uses server-side NEWS_API_KEY env var safely)
+  try {
+    const res = await fetch(`/api/news?category=${encodeURIComponent(category)}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data?.articles) && data.articles.length > 0) {
+        freshArticles = data.articles;
       }
-    } catch (err) {
-      console.warn('NewsAPI fetch error, falling back to open RSS feeds:', err);
     }
+  } catch (err) {
+    console.warn('/api/news fetch notice, falling back to open RSS feeds:', err);
   }
 
   // If no custom key or newsapi failed, use open RSS to JSON converters (AWS Blog & Google Dev RSS)
@@ -374,70 +339,30 @@ export const generateAiEventIdea = async ({
   targetAudience = 'Undergraduate CSE Students',
   customPrompt = ''
 }) => {
-  const { openaiApiKey, aiProvider } = getStoredKeys();
+  const { aiProvider } = getStoredKeys();
 
-  // If user configured OpenAI / Groq / OpenRouter API Key, attempt live LLM call
-  if (openaiApiKey && openaiApiKey.length > 8) {
-    try {
-      let endpoint = 'https://api.openai.com/v1/chat/completions';
-      let model = 'gpt-4o-mini';
-
-      if (aiProvider === 'groq') {
-        endpoint = 'https://api.groq.com/openai/v1/chat/completions';
-        model = 'llama-3.3-70b-versatile';
-      } else if (aiProvider === 'openrouter') {
-        endpoint = 'https://openrouter.ai/api/v1/chat/completions';
-        model = 'google/gemini-2.0-flash-exp:free';
+  // 1. Call serverless /api/ai (uses server-side OPENAI_API_KEY / GROQ_API_KEY / OPENROUTER_API_KEY)
+  try {
+    const res = await fetch('/api/ai', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        targetOrg,
+        topic,
+        format,
+        targetAudience,
+        customPrompt,
+        provider: aiProvider
+      })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.success && data?.data) {
+        return { success: true, data: data.data, source: data.source || 'Serverless AI' };
       }
-
-      const promptSystem = `You are the Lead Innovation Architect for university technical clubs (AWS Student Builder Group, Google Developer Groups on Campus, Techno Lab) at ITM (sls) Baroda University.
-Generate a comprehensive, actionable, unique, and deeply inspiring event proposal in clean JSON format matching this schema:
-{
-  "theme": "string",
-  "targetOrg": "${targetOrg}",
-  "title": "string",
-  "tagline": "string",
-  "duration": "string",
-  "difficulty": "string",
-  "prerequisites": "string",
-  "overview": "string (150-200 words)",
-  "techStack": ["string", "string", "string", "string"],
-  "agenda": [
-    {"time": "string", "event": "string"}
-  ],
-  "prizesAndOutcomes": ["string", "string", "string"]
-}`;
-
-      const userMsg = `Generate an innovative university tech event for ${targetOrg}. Topic: ${topic}. Format: ${format}. Audience: ${targetAudience}. Additional requirements: ${customPrompt || 'Make it engaging with high student participation and practical hands-on labs.'}`;
-
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${openaiApiKey}`
-        },
-        body: JSON.stringify({
-          model,
-          messages: [
-            { role: 'system', content: promptSystem },
-            { role: 'user', content: userMsg }
-          ],
-          response_format: { type: 'json_object' },
-          temperature: 0.8
-        })
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        const content = data.choices?.[0]?.message?.content;
-        if (content) {
-          const parsed = JSON.parse(content);
-          return { success: true, data: parsed, source: 'Custom AI API' };
-        }
-      }
-    } catch (apiErr) {
-      console.warn('Custom AI API call error, falling back to open generator:', apiErr);
     }
+  } catch (apiErr) {
+    console.warn('/api/ai notice, falling back to open generator:', apiErr);
   }
 
   // Attempt free open-source generative model (Pollinations text AI)

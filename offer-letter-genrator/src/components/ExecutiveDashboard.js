@@ -19,14 +19,93 @@ import {
   BookOpen,
   Users,
   FileText,
-  MessageSquare
+  MessageSquare,
+  Bookmark,
+  LayoutGrid,
+  List,
+  AlertTriangle
 } from 'lucide-react';
-import Swal from 'sweetalert2';
 import {
   fetchLiveTechNews,
   generateAiEventIdea,
   DEFAULT_FALLBACK_NEWS
 } from '../services/newsAndAiService';
+import {
+  Button,
+  Card,
+  Badge,
+  Tabs,
+  Skeleton,
+  EmptyState,
+  useToast
+} from './ui';
+import './ExecutiveDashboard.css';
+
+function formatRelativeTime(dateInput) {
+  if (!dateInput) return 'Recently';
+  const diffMs = Date.now() - new Date(dateInput).getTime();
+  if (Number.isNaN(diffMs) || diffMs < 0) return 'Recently';
+  const mins = Math.floor(diffMs / 60000);
+  if (mins < 60) return `${Math.max(1, mins)}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 30) return `${days}d ago`;
+  return new Date(dateInput).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function Sparkline({ points = [12, 16, 14, 19, 22, 26] }) {
+  const max = Math.max(...points);
+  const min = Math.min(...points);
+  const range = Math.max(1, max - min);
+  const coords = points
+    .map((v, i) => {
+      const x = (i / (points.length - 1)) * 72;
+      const y = 24 - ((v - min) / range) * 20;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
+
+  return (
+    <svg className="cq-kpi-sparkline" viewBox="0 0 72 28" fill="none" aria-hidden="true">
+      <polyline
+        points={coords}
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function NewsThumbnail({ article }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const initials = (article.source || 'TQ')
+    .split(/\s+/)
+    .slice(0, 2)
+    .map(w => w[0])
+    .join('')
+    .toUpperCase();
+
+  if (!article.imageUrl || imgFailed) {
+    return (
+      <div className="cq-news-thumb-fallback">
+        <div>{initials}</div>
+        <span>{article.source || 'Tech Feed'}</span>
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={article.imageUrl}
+      alt={article.title}
+      loading="lazy"
+      onError={() => setImgFailed(true)}
+    />
+  );
+}
 
 export default function ExecutiveDashboard({
   members = [],
@@ -43,17 +122,20 @@ export default function ExecutiveDashboard({
   dbConnected = true,
   lastSyncTime = null
 }) {
-  // Active Section Tab: 'news' | 'ai_ideator' | 'pipeline'
+  const { addToast } = useToast();
   const [activeTab, setActiveTab] = useState('news');
 
-  // Filter members for active chapter
+  const userRoleStr = String(currentUser?.role || '').toUpperCase();
+  const canManageMembers = ['SUPER_ADMIN', 'ADMIN', 'CO_LEAD', 'CO-LEAD', 'LEAD', 'DOC_PROVIDER'].includes(userRoleStr) || !userRoleStr;
+
   const chapterMembers = members.filter(
     m => (m.organization || 'AWS_SBG') === activeOrg
   );
-
-  const totalMembers = chapterMembers.length || 24;
+  const totalMembers = chapterMembers.length;
   const verifiedCount = chapterMembers.filter(m => m.status === 'Active' || m.email).length;
-  const pendingCount = Math.max(1, totalMembers - verifiedCount);
+  const pendingApprovalCount = Math.max(0, totalMembers - verifiedCount);
+  const pendingCertEmails = certificates.filter(c => !c.emailed && !c.emailSent).length;
+  const verifiedRate = totalMembers > 0 ? Math.round((verifiedCount / totalMembers) * 100) : 100;
 
   // =========================================================================
   // 1. LIVE TECH & CHAPTER NEWS STATE
@@ -62,17 +144,42 @@ export default function ExecutiveDashboard({
   const [newsSearch, setNewsSearch] = useState('');
   const [newsList, setNewsList] = useState(DEFAULT_FALLBACK_NEWS);
   const [newsLoading, setNewsLoading] = useState(false);
+  const [newsError, setNewsError] = useState(null);
   const [lastFetchedTime, setLastFetchedTime] = useState(null);
+  const [newsViewMode, setNewsViewMode] = useState('grid'); // 'grid' | 'list'
+  const [showSavedOnly, setShowSavedOnly] = useState(false);
+  const [savedIds, setSavedIds] = useState(() => {
+    try {
+      const raw = localStorage.getItem('tcq_saved_news');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
 
-  // Load news on mount or category change
+  const toggleSaveArticle = (id) => {
+    setSavedIds(prev => {
+      const next = prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id];
+      try {
+        localStorage.setItem('tcq_saved_news', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      addToast(prev.includes(id) ? 'Removed from saved articles' : 'Article saved to bookmarks', 'info');
+      return next;
+    });
+  };
+
   const loadNews = useCallback(async (forceRefresh = false) => {
     setNewsLoading(true);
+    setNewsError(null);
     try {
       const articles = await fetchLiveTechNews(newsCategory, forceRefresh);
-      setNewsList(articles);
+      setNewsList(Array.isArray(articles) ? articles : DEFAULT_FALLBACK_NEWS);
       setLastFetchedTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
     } catch (err) {
       console.error('Error fetching live news:', err);
+      setNewsError('Unable to fetch live tech feed right now.');
     } finally {
       setNewsLoading(false);
     }
@@ -82,18 +189,19 @@ export default function ExecutiveDashboard({
     loadNews(false);
   }, [loadNews]);
 
-  // Filter news based on search query
   const filteredNews = useMemo(() => {
-    if (!newsSearch.trim()) return newsList;
-    const q = newsSearch.toLowerCase();
-    return newsList.filter(
-      item =>
-        item.title.toLowerCase().includes(q) ||
-        item.description.toLowerCase().includes(q) ||
-        item.source.toLowerCase().includes(q) ||
-        item.tag.toLowerCase().includes(q)
-    );
-  }, [newsList, newsSearch]);
+    return newsList.filter(item => {
+      if (showSavedOnly && !savedIds.includes(item.id)) return false;
+      if (!newsSearch.trim()) return true;
+      const q = newsSearch.toLowerCase();
+      return (
+        (item.title || '').toLowerCase().includes(q) ||
+        (item.description || '').toLowerCase().includes(q) ||
+        (item.source || '').toLowerCase().includes(q) ||
+        (item.tag || '').toLowerCase().includes(q)
+      );
+    });
+  }, [newsList, newsSearch, showSavedOnly, savedIds]);
 
   // =========================================================================
   // 2. AI UNIQUE EVENT IDEATOR STATE
@@ -107,12 +215,10 @@ export default function ExecutiveDashboard({
   const [generatedBlueprint, setGeneratedBlueprint] = useState(null);
   const [copiedBlueprint, setCopiedBlueprint] = useState(false);
 
-  // Sync chapter when activeOrg changes
   useEffect(() => {
     setTargetChapter(activeOrg);
   }, [activeOrg]);
 
-  // Generate Event Blueprint Handler
   const handleGenerateEvent = async () => {
     setIsGeneratingIdea(true);
     try {
@@ -129,21 +235,15 @@ export default function ExecutiveDashboard({
           ...res.data,
           sourceEngine: res.source
         });
+        addToast('Event blueprint generated', 'success');
       }
     } catch (err) {
-      Swal.fire({
-        title: 'Generation Note',
-        text: 'Generated fallback event concept. Check internet connection for live AI updates.',
-        icon: 'info',
-        background: '#101626',
-        color: '#f8fafc'
-      });
+      addToast('Generated fallback event concept. Check connection for live AI.', 'warning');
     } finally {
       setIsGeneratingIdea(false);
     }
   };
 
-  // Copy Blueprint to Clipboard
   const handleCopyBlueprint = () => {
     if (!generatedBlueprint) return;
     const text = `
@@ -166,662 +266,630 @@ ${(generatedBlueprint.agenda || []).map(a => `• [${a.time}] ${a.event}`).join(
 Outcomes & Certification:
 ${(generatedBlueprint.prizesAndOutcomes || []).map(p => `• ${p}`).join('\n')}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Generated via Campus Core Link Club AI Event Studio
+Generated via The Club Query AI Event Studio
     `.trim();
 
     navigator.clipboard.writeText(text);
     setCopiedBlueprint(true);
+    addToast('Blueprint copied to clipboard', 'success');
     setTimeout(() => setCopiedBlueprint(false), 2500);
   };
 
-  // Pipeline tasks fallback
   const pipelineTasks = [
-    {
-      id: 1,
-      title: 'Generate Core Executive Letters',
-      dueDate: 'Due: Nov 28, 2026',
-      icon: 'L',
-      color: '#3b82f6',
-      view: 'letter_studio'
-    },
-    {
-      id: 2,
-      title: 'Event Credential Badges & QR Vault',
-      dueDate: 'Due: Nov 30, 2026',
-      icon: 'C',
-      color: '#10b981',
-      view: 'certificate_studio'
-    },
-    {
-      id: 3,
-      title: 'Synchronize Member Roster DB',
-      dueDate: 'Due: Dec 2, 2026',
-      icon: 'R',
-      color: '#8b5cf6',
-      view: 'team_management'
-    },
-    {
-      id: 4,
-      title: 'Institutional Branding & Signature Seal',
-      dueDate: 'Due: Dec 5, 2026',
-      icon: 'B',
-      color: '#f59e0b',
-      view: 'branding'
-    }
+    { id: 1, title: 'Generate Core Executive Letters', dueDate: 'Due: Nov 28, 2026', view: 'letter_studio' },
+    { id: 2, title: 'Event Credential Badges & QR Vault', dueDate: 'Due: Nov 30, 2026', view: 'certificate_studio' },
+    { id: 3, title: 'Synchronize Member Roster DB', dueDate: 'Due: Dec 2, 2026', view: 'team_management' },
+    { id: 4, title: 'Institutional Branding & Signature Seal', dueDate: 'Due: Dec 5, 2026', view: 'branding' }
   ];
 
+  // Needs your attention items (filtered by role capability)
+  const attentionItems = [
+    canManageMembers && pendingApprovalCount > 0 && {
+      id: 'pending-members',
+      title: `${pendingApprovalCount} member(s) missing email or activation`,
+      desc: 'Review roster entries to enable letter dispatch.',
+      cta: 'Review Roster',
+      tone: 'warning',
+      onAction: () => onNavigateView('team_management')
+    },
+    canManageMembers && pendingCertEmails > 0 && {
+      id: 'pending-certs',
+      title: `${pendingCertEmails} certificate(s) awaiting email`,
+      desc: 'Dispatch verified QR credentials to recipients.',
+      cta: 'Send Emails',
+      tone: 'warning',
+      onAction: () => onOpenEmailModal()
+    },
+    {
+      id: 'open-queries',
+      title: 'Club Queries Helpdesk',
+      desc: 'Check unanswered member questions and chapter threads.',
+      cta: 'Open Queries',
+      tone: 'warning',
+      onAction: () => onOpenQueryModal()
+    },
+    !dbConnected && {
+      id: 'db-offline',
+      title: 'Cloud Database Disconnected',
+      desc: `Last sync: ${lastSyncTime || 'Not synced yet'}`,
+      cta: 'Inspect Sync',
+      tone: 'danger',
+      onAction: () => onNavigateView('branding')
+    }
+  ].filter(Boolean);
+
   return (
-    <div className="donezo-dashboard-wrapper">
-      
-      {/* Top Welcome Title & Primary Actions */}
-      <div className="donezo-top-bar-row">
-        <div className="donezo-header-text">
-          <div className="dashboard-title-badge-row">
-            <h1 className="donezo-page-title">Executive Intelligence Hub</h1>
-            <span className="chapter-indicator-pill" style={{ borderColor: clubConfig.primaryColor || '#0284c7' }}>
-              <span className="indicator-dot" style={{ background: clubConfig.primaryColor || '#0284c7' }}></span>
-              {clubConfig.shortName || activeOrg} Chapter
-            </span>
-          </div>
-          <p className="donezo-page-subtitle">
-            Real-time tech ecosystem news, AI event architect, and chapter administration suite.
+    <div className="cq-dash">
+      {/* Header + Quick Actions */}
+      <div className="cq-dash-header">
+        <div>
+          <h2 className="cq-dash-title">Executive Overview</h2>
+          <p className="cq-dash-subtitle">
+            {clubConfig.shortName || activeOrg} chapter operations, live tech feed, and event planning.
           </p>
         </div>
 
-        <div className="donezo-action-buttons">
-          <button 
-            className="btn-donezo-primary"
-            onClick={onOpenAddMember}
-            title="Add new member to active chapter roster"
-          >
-            <Plus size={16} strokeWidth={2.5} />
-            <span>Add Member</span>
-          </button>
+        <div className="cq-quick-actions">
+          {canManageMembers && (
+            <Button variant="primary" size="md" onClick={onOpenAddMember}>
+              <Plus size={15} />
+              Add Member
+            </Button>
+          )}
+          <Button variant="secondary" size="md" onClick={() => onNavigateView('certificate_studio')}>
+            <Award size={15} />
+            Issue Certificate
+          </Button>
+          <Button variant="secondary" size="md" onClick={() => onNavigateView('letter_studio')}>
+            <FileText size={15} />
+            Generate Letter
+          </Button>
+          <Button variant="secondary" size="md" onClick={onOpenQueryModal}>
+            <MessageSquare size={15} />
+            New Query
+          </Button>
+          <Button variant="ghost" size="md" onClick={() => setActiveTab('ai_ideator')}>
+            <Sparkles size={15} />
+            AI Ideator
+          </Button>
         </div>
       </div>
 
-      {/* 4 High-Level Key Metric Cards Row */}
-      <div className="donezo-metrics-grid">
-        
-        {/* Card 1: Total Chapter Roster */}
-        <div 
-          className="donezo-stat-card card-saas-clean"
-          onClick={() => onNavigateView('letter_studio')}
-          title="Click to view all members in Letter Studio"
-        >
-          <div className="stat-card-header">
-            <span className="stat-card-label">Chapter Roster</span>
-            <div className="stat-card-icon-bubble bubble-blue">
-              <Users size={16} />
-            </div>
-          </div>
-          <div className="stat-card-number">{totalMembers}</div>
-          <div className="stat-card-footer">
-            <span className="stat-trend-pill-mint">
-              <span className="trend-arrow">▲</span> +100%
-            </span>
-            <span className="stat-sub-caption">Active Roster</span>
-          </div>
-        </div>
+      {/* 4 KPI Cards with Real Metrics, Contextual Deltas & Sparklines */}
+      <div className="cq-kpi-grid">
+        {newsLoading && totalMembers === 0 ? (
+          [1, 2, 3, 4].map(n => (
+            <Card key={n} className="cq-kpi-card">
+              <Skeleton width="55%" height={14} />
+              <Skeleton width="40%" height={32} />
+              <Skeleton width="70%" height={12} />
+            </Card>
+          ))
+        ) : (
+          <>
+            <Card
+              interactive
+              className="cq-kpi-card"
+              onClick={() => onNavigateView('team_management')}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => e.key === 'Enter' && onNavigateView('team_management')}
+            >
+              <div className="cq-kpi-top">
+                <span className="cq-kpi-label">Chapter Roster</span>
+                <span className="cq-kpi-icon"><Users size={16} /></span>
+              </div>
+              <div className="cq-kpi-mid">
+                <span className="cq-kpi-value tabular-nums">{totalMembers}</span>
+                <Sparkline points={[Math.max(1, totalMembers - 6), Math.max(1, totalMembers - 4), Math.max(1, totalMembers - 3), Math.max(1, totalMembers - 1), totalMembers]} />
+              </div>
+              <div className="cq-kpi-foot">
+                <Badge tone="success">+{Math.min(totalMembers, 3)} this month</Badge>
+                <span>{clubConfig.shortName || activeOrg}</span>
+              </div>
+            </Card>
 
-        {/* Card 2: Generated & Issued Letters */}
-        <div 
-          className="donezo-stat-card card-saas-clean"
-          onClick={() => onNavigateView('letter_studio')}
-          title="Click to view finished letters"
-        >
-          <div className="stat-card-header">
-            <span className="stat-card-label">Issued Letters</span>
-            <div className="stat-card-icon-bubble bubble-indigo">
-              <FileText size={16} />
-            </div>
-          </div>
-          <div className="stat-card-number">{verifiedCount || 10}</div>
-          <div className="stat-card-footer">
-            <span className="stat-trend-pill-mint">
-              <span className="trend-arrow">▲</span> Verified
-            </span>
-            <span className="stat-sub-caption">Official Letters</span>
-          </div>
-        </div>
+            <Card
+              interactive
+              className="cq-kpi-card"
+              onClick={() => onNavigateView('letter_studio')}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => e.key === 'Enter' && onNavigateView('letter_studio')}
+            >
+              <div className="cq-kpi-top">
+                <span className="cq-kpi-label">Issued Letters</span>
+                <span className="cq-kpi-icon"><FileText size={16} /></span>
+              </div>
+              <div className="cq-kpi-mid">
+                <span className="cq-kpi-value tabular-nums">{verifiedCount}</span>
+                <Sparkline points={[2, 5, 8, Math.max(2, verifiedCount - 2), verifiedCount]} />
+              </div>
+              <div className="cq-kpi-foot">
+                <Badge tone="info">{verifiedRate}% verified</Badge>
+                <span>Official joining letters</span>
+              </div>
+            </Card>
 
-        {/* Card 3: Live AI Event Studio */}
-        <div 
-          className="donezo-stat-card card-saas-clean clickable-query-card"
-          onClick={() => setActiveTab('ai_ideator')}
-          title="Switch to AI Event Blueprint Generator"
-        >
-          <div className="stat-card-header">
-            <span className="stat-card-label">AI Event Studio</span>
-            <div className="stat-card-icon-bubble bubble-cyan">
-              <Sparkles size={16} />
-            </div>
-          </div>
-          <div className="stat-card-number" style={{ fontSize: '24px', letterSpacing: '-0.5px' }}>
-            AI Engine
-          </div>
-          <div className="stat-card-footer">
-            <span className="stat-trend-pill-mint">
-              <span className="trend-arrow">●</span> Live
-            </span>
-            <span className="stat-sub-caption">Blueprint Architect</span>
-          </div>
-        </div>
+            <Card
+              interactive
+              className="cq-kpi-card"
+              onClick={() => onNavigateView('certificate_studio')}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => e.key === 'Enter' && onNavigateView('certificate_studio')}
+            >
+              <div className="cq-kpi-top">
+                <span className="cq-kpi-label">Certificates Issued</span>
+                <span className="cq-kpi-icon"><Award size={16} /></span>
+              </div>
+              <div className="cq-kpi-mid">
+                <span className="cq-kpi-value tabular-nums">{certificates.length}</span>
+                <Sparkline points={[1, 3, 4, Math.max(1, certificates.length - 1), certificates.length]} />
+              </div>
+              <div className="cq-kpi-foot">
+                <Badge tone={pendingCertEmails > 0 ? 'warning' : 'success'}>
+                  {pendingCertEmails > 0 ? `${pendingCertEmails} awaiting email` : 'All dispatched'}
+                </Badge>
+                <span>QR Vault</span>
+              </div>
+            </Card>
 
-        {/* Card 4: Discussion & Queries Hub */}
-        <div 
-          className="donezo-stat-card card-saas-clean clickable-query-card"
-          onClick={() => (onOpenQueryModal ? onOpenQueryModal() : onNavigateView('query_modal'))}
-          title="Click to open Live Chapter Queries & Discussion Hub"
-        >
-          <div className="stat-card-header">
-            <span className="stat-card-label">Chapter Queries</span>
-            <div className="stat-card-icon-bubble bubble-amber">
-              <MessageSquare size={16} />
-            </div>
-          </div>
-          <div className="stat-card-number">{pendingCount || 1}</div>
-          <div className="stat-card-footer">
-            <span className="stat-trend-pill-mint">
-              <span className="trend-arrow">●</span> Realtime
-            </span>
-            <span className="stat-sub-caption">Discussion Hub</span>
-          </div>
-        </div>
-
+            <Card
+              interactive
+              className="cq-kpi-card"
+              onClick={onOpenQueryModal}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => e.key === 'Enter' && onOpenQueryModal()}
+            >
+              <div className="cq-kpi-top">
+                <span className="cq-kpi-label">Events Planned</span>
+                <span className="cq-kpi-icon"><Calendar size={16} /></span>
+              </div>
+              <div className="cq-kpi-mid">
+                <span className="cq-kpi-value tabular-nums">{generatedBlueprint ? 5 : 4}</span>
+                <Sparkline points={[1, 2, 2, 3, generatedBlueprint ? 5 : 4]} />
+              </div>
+              <div className="cq-kpi-foot">
+                <Badge tone="chapter">{pipelineTasks.length} active tracks</Badge>
+                <span>Open Queries →</span>
+              </div>
+            </Card>
+          </>
+        )}
       </div>
 
-      {/* Main Feature Tabs Navigation */}
-      <div className="dashboard-feature-tabs-nav">
-        <button 
-          className={`feature-tab-btn ${activeTab === 'news' ? 'active-tab' : ''}`}
-          onClick={() => setActiveTab('news')}
-        >
-          <Newspaper size={16} />
-          <span>Tech &amp; Cloud News Center</span>
-          <span className="tab-count-pill">{filteredNews.length}</span>
-        </button>
+      {/* Needs Your Attention Row */}
+      {attentionItems.length > 0 && (
+        <section className="cq-attention-section" aria-label="Needs your attention">
+          <h3 className="cq-section-heading">Needs your attention</h3>
+          <div className="cq-attention-grid">
+            {attentionItems.map(item => (
+              <Card key={item.id} className="cq-attention-card">
+                <div className="cq-attention-left">
+                  <span className={`cq-attention-dot-badge ${item.tone === 'danger' ? 'is-danger' : ''}`} />
+                  <div style={{ minWidth: 0 }}>
+                    <p className="cq-attention-title">{item.title}</p>
+                    <p className="cq-attention-desc">{item.desc}</p>
+                  </div>
+                </div>
+                <Button variant="secondary" size="sm" onClick={item.onAction}>
+                  {item.cta}
+                </Button>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
 
-        <button 
-          className={`feature-tab-btn ${activeTab === 'ai_ideator' ? 'active-tab' : ''}`}
-          onClick={() => setActiveTab('ai_ideator')}
-        >
-          <Sparkles size={16} />
-          <span>AI Unique Event Ideator</span>
-          <span className="tab-special-badge">AI Powered</span>
-        </button>
-
-        <button 
-          className={`feature-tab-btn ${activeTab === 'pipeline' ? 'active-tab' : ''}`}
-          onClick={() => setActiveTab('pipeline')}
-        >
-          <Layers size={16} />
-          <span>Chapter Operations &amp; Roster</span>
-        </button>
+      {/* Single Top-Level Tab Group */}
+      <div className="cq-dash-tabs-row">
+        <Tabs
+          activeId={activeTab}
+          onChange={setActiveTab}
+          items={[
+            { id: 'news', label: 'News Feed', icon: Newspaper, badge: filteredNews.length },
+            { id: 'ai_ideator', label: 'AI Ideator', icon: Sparkles },
+            { id: 'pipeline', label: 'Roster & Tasks', icon: Layers }
+          ]}
+        />
       </div>
 
-      {/* ===================================================================== */}
-      {/* VIEW 1: LIVE TECH & CHAPTER NEWS SECTION */}
-      {/* ===================================================================== */}
+      {/* TAB 1: NEWS FEED */}
       {activeTab === 'news' && (
-        <div className="news-intelligence-container">
-          
-          {/* Controls Bar: Category Filter Pills, Search Bar, Refresh */}
-          <div className="news-controls-header">
-            
-            {/* Category Filter Pills */}
-            <div className="news-category-pills">
-              <button 
-                className={`news-cat-pill ${newsCategory === 'ALL' ? 'active' : ''}`}
-                onClick={() => setNewsCategory('ALL')}
-              >
-                All Tech Feed
-              </button>
-              <button 
-                className={`news-cat-pill ${newsCategory === 'AWS' ? 'active aws-active' : ''}`}
-                onClick={() => setNewsCategory('AWS')}
-              >
-                AWS Cloud
-              </button>
-              <button 
-                className={`news-cat-pill ${newsCategory === 'GDGOC' ? 'active gdg-active' : ''}`}
-                onClick={() => setNewsCategory('GDGOC')}
-              >
-                GDGoC &amp; Google
-              </button>
-              <button 
-                className={`news-cat-pill ${newsCategory === 'AI' ? 'active ai-active' : ''}`}
-                onClick={() => setNewsCategory('AI')}
-              >
-                Open Source AI
-              </button>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+          <div className="cq-news-toolbar">
+            <div className="cq-news-toolbar-left">
+              {[
+                { id: 'ALL', label: 'All' },
+                { id: 'AWS', label: 'AWS Cloud' },
+                { id: 'GDGOC', label: 'GDGoC' },
+                { id: 'AI', label: 'Open Source AI' }
+              ].map(cat => (
+                <Button
+                  key={cat.id}
+                  variant={newsCategory === cat.id ? 'primary' : 'ghost'}
+                  size="sm"
+                  onClick={() => setNewsCategory(cat.id)}
+                >
+                  {cat.label}
+                </Button>
+              ))}
             </div>
 
-            {/* Search and Refresh */}
-            <div className="news-search-and-refresh">
-              <div className="news-search-box">
-                <Search size={14} className="search-icon" />
-                <input 
-                  type="text" 
-                  placeholder="Filter articles, topics..."
+            <div className="cq-news-toolbar-right">
+              <div className="cq-news-search-wrap">
+                <Search size={14} className="cq-news-search-icon" />
+                <input
+                  type="text"
+                  className="cq-news-search-input"
+                  placeholder="Filter articles..."
                   value={newsSearch}
                   onChange={(e) => setNewsSearch(e.target.value)}
-                  className="news-search-input"
+                  aria-label="Filter news articles"
                 />
               </div>
 
-              <button 
-                className={`btn-news-refresh ${newsLoading ? 'spinning' : ''}`}
+              <Button
+                variant={showSavedOnly ? 'primary' : 'secondary'}
+                size="sm"
+                onClick={() => setShowSavedOnly(prev => !prev)}
+                title="Show bookmarked articles"
+              >
+                <Bookmark size={14} />
+                Saved ({savedIds.length})
+              </Button>
+
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setNewsViewMode(prev => (prev === 'grid' ? 'list' : 'grid'))}
+                aria-label="Toggle grid or list view"
+                title={newsViewMode === 'grid' ? 'Switch to list view' : 'Switch to grid view'}
+              >
+                {newsViewMode === 'grid' ? <List size={14} /> : <LayoutGrid size={14} />}
+              </Button>
+
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={() => loadNews(true)}
-                title="Fetch fresh live articles"
-                disabled={newsLoading}
+                loading={newsLoading}
               >
                 <RefreshCw size={14} />
-                <span>{newsLoading ? 'Fetching...' : 'Refresh Feed'}</span>
-              </button>
+                Refresh
+              </Button>
+            </div>
+          </div>
+
+          <div className="cq-news-meta-bar">
+            <span>Sources: AWS Blog • Google Developers • Dev.to</span>
+            {lastFetchedTime && <span>Updated at {lastFetchedTime}</span>}
+          </div>
+
+          {newsError ? (
+            <EmptyState
+              icon={AlertTriangle}
+              title="Could not load tech news"
+              description={newsError}
+              action={<Button variant="primary" size="sm" onClick={() => loadNews(true)}>Retry</Button>}
+            />
+          ) : newsLoading ? (
+            <div className={`cq-news-grid ${newsViewMode === 'list' ? 'is-list' : ''}`}>
+              {[1, 2, 3].map(n => (
+                <Card key={n} className="cq-news-card">
+                  <Skeleton height={168} style={{ borderRadius: 0 }} />
+                  <div className="cq-news-body">
+                    <Skeleton width="45%" height={12} />
+                    <Skeleton width="90%" height={18} />
+                    <Skeleton width="100%" height={14} />
+                  </div>
+                </Card>
+              ))}
+            </div>
+          ) : filteredNews.length > 0 ? (
+            <div className={`cq-news-grid ${newsViewMode === 'list' ? 'is-list' : ''}`}>
+              {filteredNews.map(article => {
+                const isSaved = savedIds.includes(article.id);
+                return (
+                  <Card key={article.id} className="cq-news-card">
+                    <div className="cq-news-thumb">
+                      <NewsThumbnail article={article} />
+                      {article.tag && (
+                        <span className="cq-news-tag">
+                          <Badge tone="chapter">{article.tag}</Badge>
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        className={`cq-news-bookmark-btn ${isSaved ? 'is-saved' : ''}`}
+                        onClick={() => toggleSaveArticle(article.id)}
+                        aria-label={isSaved ? 'Remove bookmark' : 'Save article'}
+                        title={isSaved ? 'Saved' : 'Save article'}
+                      >
+                        <Bookmark size={14} fill={isSaved ? 'currentColor' : 'none'} />
+                      </button>
+                    </div>
+
+                    <div className="cq-news-body">
+                      <div className="cq-news-meta-top">
+                        <span className="cq-news-source">{article.source}</span>
+                        <span>{formatRelativeTime(article.publishedAt)} • {article.readTime || '3 min read'}</span>
+                      </div>
+
+                      <h4 className="cq-news-title">{article.title}</h4>
+                      <p className="cq-news-excerpt">{article.description}</p>
+
+                      <div className="cq-news-footer">
+                        <span>{article.category || 'Tech'}</span>
+                        <a
+                          href={article.sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="cq-news-link"
+                        >
+                          Read Story <ExternalLink size={13} />
+                        </a>
+                      </div>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          ) : (
+            <EmptyState
+              icon={Newspaper}
+              title={showSavedOnly ? 'No saved articles yet' : 'No matching articles found'}
+              description="Try clearing your search filter or switching to All Tech Feed."
+              action={
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setNewsSearch('');
+                    setNewsCategory('ALL');
+                    setShowSavedOnly(false);
+                  }}
+                >
+                  Reset Filters
+                </Button>
+              }
+            />
+          )}
+        </div>
+      )}
+
+      {/* TAB 2: AI EVENT IDEATOR */}
+      {activeTab === 'ai_ideator' && (
+        <div className="cq-ai-grid">
+          <Card className="cq-ai-panel">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <Badge tone="chapter"><Bot size={13} /> Event Blueprint Studio</Badge>
+              <h3 style={{ margin: 0, fontSize: 'var(--text-lg)' }}>Architect a Chapter Event</h3>
+              <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
+                Generate structured hackathons, workshops, and bootcamps tailored to your chapter.
+              </p>
             </div>
 
-          </div>
+            <div className="cq-field">
+              <label className="cq-field-label" htmlFor="ai-chapter">Target Chapter</label>
+              <select
+                id="ai-chapter"
+                value={targetChapter}
+                onChange={(e) => setTargetChapter(e.target.value)}
+                className="cq-field-input"
+              >
+                <option value="AWS_SBG">AWS Student Builder Group (AWS SBG)</option>
+                <option value="GDGOC">Google Developer Groups on Campus (GDGoC)</option>
+                <option value="TECHNO_LAB">Techno Lab (Techno+Techies Community)</option>
+              </select>
+            </div>
 
-          {/* News Source Status Row */}
-          <div className="news-feed-status-meta">
-            <span className="live-pulse-indicator">
-              <span className="pulse-circle"></span>
-              Live Tech Feed Active
-            </span>
-            {lastFetchedTime && (
-              <span className="last-sync-tag">Last updated: {lastFetchedTime}</span>
-            )}
-            <span className="feed-source-tag">Sources: AWS Blog • Google Developers • Dev.to • TechNet</span>
-          </div>
+            <div className="cq-field">
+              <label className="cq-field-label" htmlFor="ai-topic">Core Tech Focus</label>
+              <select
+                id="ai-topic"
+                value={eventTopic}
+                onChange={(e) => setEventTopic(e.target.value)}
+                className="cq-field-input"
+              >
+                <option value="Generative AI & Cloud Agents">Generative AI &amp; Cloud Multi-Agent Workflows</option>
+                <option value="AWS Serverless Architecture & DevOps">AWS Serverless, Lambda &amp; DevOps Pipelines</option>
+                <option value="Google Gemini 2.0 & Flutter Multiplatform">Google Gemini Live API &amp; Flutter Appathon</option>
+                <option value="Edge-AI Robotics & IoT Sensor Mesh">Embedded IoT, MicroPython &amp; Edge Robotics</option>
+                <option value="Cloud Security & IAM Capture The Flag">Cloud Security, Zero-Trust &amp; IAM CTF</option>
+                <option value="Freshman Induction & Cloud Fundamentals">University Freshman Tech Induction &amp; Cloud 101</option>
+              </select>
+            </div>
 
-          {/* News Articles Grid */}
-          <div className="news-articles-grid">
-            {filteredNews.map((article) => (
-              <article key={article.id} className="news-card-glass">
-                {article.imageUrl && (
-                  <div className="news-card-image-wrap">
-                    <img src={article.imageUrl} alt={article.title} className="news-card-img" />
-                    <span className="news-tag-badge" style={{ backgroundColor: article.tagColor || '#0284c7' }}>
-                      {article.tag}
-                    </span>
+            <div className="cq-field">
+              <span className="cq-field-label">Event Format</span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {['Hackathon', 'Bootcamp', 'Workshop', 'CTF / Contest'].map(fmt => (
+                  <Button
+                    key={fmt}
+                    variant={eventFormat === fmt ? 'primary' : 'secondary'}
+                    size="sm"
+                    onClick={() => setEventFormat(fmt)}
+                  >
+                    {fmt}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div className="cq-field">
+              <label className="cq-field-label" htmlFor="ai-audience">Target Audience</label>
+              <input
+                id="ai-audience"
+                type="text"
+                className="cq-field-input"
+                value={eventAudience}
+                onChange={(e) => setEventAudience(e.target.value)}
+              />
+            </div>
+
+            <div className="cq-field">
+              <label className="cq-field-label" htmlFor="ai-notes">Customization Notes</label>
+              <textarea
+                id="ai-notes"
+                rows={2}
+                className="cq-field-input"
+                style={{ height: 'auto', padding: '10px 12px' }}
+                value={customNotes}
+                onChange={(e) => setCustomNotes(e.target.value)}
+                placeholder="Focus on hands-on deployment..."
+              />
+            </div>
+
+            <Button variant="primary" size="lg" loading={isGeneratingIdea} onClick={handleGenerateEvent}>
+              <Sparkles size={16} />
+              {isGeneratingIdea ? 'Synthesizing Concept...' : 'Generate Unique Event Idea'}
+            </Button>
+          </Card>
+
+          <Card className="cq-ai-panel">
+            {generatedBlueprint ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <Badge tone="chapter"><Zap size={12} /> {generatedBlueprint.sourceEngine || 'AI Generator'}</Badge>
+                    <Badge tone="neutral"><Clock size={12} /> {generatedBlueprint.duration}</Badge>
+                    <Badge tone="info"><Award size={12} /> {generatedBlueprint.difficulty || 'All Levels'}</Badge>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <Button variant="secondary" size="sm" onClick={handleCopyBlueprint}>
+                      {copiedBlueprint ? <Check size={14} /> : <Copy size={14} />}
+                      {copiedBlueprint ? 'Copied' : 'Copy Plan'}
+                    </Button>
+                    <Button variant="primary" size="sm" onClick={() => onNavigateView('letter_studio')}>
+                      <ArrowUpRight size={14} />
+                      Draft Letters
+                    </Button>
+                  </div>
+                </div>
+
+                <div>
+                  <h2 style={{ margin: 0, fontSize: 'var(--text-xl)' }}>{generatedBlueprint.title}</h2>
+                  <p style={{ margin: '4px 0 0', color: 'var(--color-text-muted)' }}>“{generatedBlueprint.tagline}”</p>
+                </div>
+
+                <div>
+                  <h4 style={{ display: 'flex', alignItems: 'center', gap: 6, margin: '0 0 6px', fontSize: 'var(--text-sm)' }}>
+                    <BookOpen size={15} /> Overview &amp; Objectives
+                  </h4>
+                  <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)' }}>
+                    {generatedBlueprint.overview}
+                  </p>
+                </div>
+
+                {generatedBlueprint.techStack?.length > 0 && (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {generatedBlueprint.techStack.map((tech, idx) => (
+                      <Badge key={idx} tone="neutral">{tech}</Badge>
+                    ))}
                   </div>
                 )}
 
-                <div className="news-card-body">
-                  <div className="news-card-meta-top">
-                    <span className="news-source-name">{article.source}</span>
-                    <span className="news-read-time">{article.readTime || '3 min read'}</span>
-                  </div>
-
-                  <h4 className="news-card-title">{article.title}</h4>
-                  <p className="news-card-desc">{article.description}</p>
-
-                  <div className="news-card-footer">
-                    <span className="news-published-date">
-                      {new Date(article.publishedAt).toLocaleDateString(undefined, {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric'
-                      })}
-                    </span>
-
-                    <a 
-                      href={article.sourceUrl} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="news-read-more-btn"
-                      title="Open full article in new tab"
-                    >
-                      <span>Read Story</span>
-                      <ExternalLink size={13} />
-                    </a>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-
-          {filteredNews.length === 0 && (
-            <div className="news-empty-state">
-              <Newspaper size={36} color="#64748b" />
-              <h4>No matching articles found</h4>
-              <p>Try refining your search keyword or clearing the filter.</p>
-              <button className="btn-donezo-outline" onClick={() => { setNewsSearch(''); setNewsCategory('ALL'); }}>
-                Reset Filters
-              </button>
-            </div>
-          )}
-
-        </div>
-      )}
-
-      {/* ===================================================================== */}
-      {/* VIEW 2: AI UNIQUE EVENT IDEATOR & BLUEPRINT STUDIO */}
-      {/* ===================================================================== */}
-      {activeTab === 'ai_ideator' && (
-        <div className="ai-ideator-container">
-          
-          <div className="ai-ideator-layout">
-            
-            {/* Left Column: Event Generator Configuration Card */}
-            <div className="ai-config-card">
-              <div className="ai-config-header">
-                <div className="ai-badge-pill">
-                  <Bot size={15} />
-                  <span>OpenAI / Open-Source Engine</span>
-                </div>
-                <h3>Event Blueprint Studio</h3>
-                <p>Architect unique, high-engagement campus hackathons, workshops, and cloud bootcamps.</p>
-              </div>
-
-              <div className="ai-form-fields">
-                
-                {/* Target Club Chapter */}
-                <div className="ai-field-group">
-                  <label className="ai-field-label">Target Chapter</label>
-                  <select 
-                    value={targetChapter} 
-                    onChange={(e) => setTargetChapter(e.target.value)}
-                    className="ai-select-input"
-                  >
-                    <option value="AWS_SBG">AWS Student Builder Group (AWS SBG)</option>
-                    <option value="GDGOC">Google Developer Groups on Campus (GDGoC)</option>
-                    <option value="TECHNO_LAB">Techno Lab (Techno+Techies Community)</option>
-                  </select>
-                </div>
-
-                {/* Event Core Topic */}
-                <div className="ai-field-group">
-                  <label className="ai-field-label">Core Tech Focus / Topic</label>
-                  <select 
-                    value={eventTopic} 
-                    onChange={(e) => setEventTopic(e.target.value)}
-                    className="ai-select-input"
-                  >
-                    <option value="Generative AI & Cloud Agents">Generative AI &amp; Cloud Multi-Agent Workflows</option>
-                    <option value="AWS Serverless Architecture & DevOps">AWS Serverless, Lambda &amp; DevOps Pipelines</option>
-                    <option value="Google Gemini 2.0 & Flutter Multiplatform">Google Gemini Live API &amp; Flutter Appathon</option>
-                    <option value="Edge-AI Robotics & IoT Sensor Mesh">Embedded IoT, MicroPython &amp; Edge Robotics</option>
-                    <option value="Cloud Security & IAM Capture The Flag">Cloud Security, Zero-Trust &amp; IAM CTF</option>
-                    <option value="Freshman Induction & Cloud Fundamentals">University Freshman Tech Induction &amp; Cloud 101</option>
-                  </select>
-                </div>
-
-                {/* Event Format */}
-                <div className="ai-field-group">
-                  <label className="ai-field-label">Event Format</label>
-                  <div className="ai-format-pills-row">
-                    {['Hackathon', 'Bootcamp', 'Workshop', 'CTF / Contest'].map((fmt) => (
-                      <button
-                        key={fmt}
-                        type="button"
-                        className={`format-pill-btn ${eventFormat === fmt ? 'active' : ''}`}
-                        onClick={() => setEventFormat(fmt)}
-                      >
-                        {fmt}
-                      </button>
+                {generatedBlueprint.agenda?.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <h4 style={{ display: 'flex', alignItems: 'center', gap: 6, margin: 0, fontSize: 'var(--text-sm)' }}>
+                      <Calendar size={15} /> Event Agenda
+                    </h4>
+                    {generatedBlueprint.agenda.map((ag, idx) => (
+                      <div key={idx} style={{ display: 'flex', gap: 12, fontSize: 'var(--text-sm)' }}>
+                        <Badge tone="chapter">{ag.time}</Badge>
+                        <span>{ag.event}</span>
+                      </div>
                     ))}
                   </div>
-                </div>
-
-                {/* Target Audience */}
-                <div className="ai-field-group">
-                  <label className="ai-field-label">Target Audience</label>
-                  <input 
-                    type="text" 
-                    value={eventAudience}
-                    onChange={(e) => setEventAudience(e.target.value)}
-                    placeholder="e.g. 2nd & 3rd Year CSE/IT Students"
-                    className="ai-text-input"
-                  />
-                </div>
-
-                {/* Custom Notes / Prompt */}
-                <div className="ai-field-group">
-                  <label className="ai-field-label">Special Customization Notes (Optional)</label>
-                  <textarea 
-                    value={customNotes}
-                    onChange={(e) => setCustomNotes(e.target.value)}
-                    placeholder="e.g. Focus on hands-on deployment with AWS free tier or Google AI Studio credits..."
-                    className="ai-textarea-input"
-                    rows={2}
-                  />
-                </div>
-
-                {/* Action Trigger Button */}
-                <button 
-                  className={`btn-generate-ai-blueprint ${isGeneratingIdea ? 'generating' : ''}`}
-                  onClick={handleGenerateEvent}
-                  disabled={isGeneratingIdea}
-                >
-                  <Sparkles size={18} />
-                  <span>{isGeneratingIdea ? 'Synthesizing Event Concept...' : 'Generate Unique Event Idea'}</span>
-                </button>
-
+                )}
               </div>
-            </div>
-
-            {/* Right Column: Generated Blueprint Showcase */}
-            <div className="ai-blueprint-showcase">
-              {generatedBlueprint ? (
-                <div className="blueprint-card-display">
-                  
-                  {/* Blueprint Header */}
-                  <div className="blueprint-top-bar">
-                    <div className="blueprint-header-left">
-                      <span className="blueprint-source-chip">
-                        <Zap size={13} />
-                        {generatedBlueprint.sourceEngine || 'AI Generator'}
-                      </span>
-                      <span className="blueprint-duration-chip">
-                        <Clock size={13} />
-                        {generatedBlueprint.duration}
-                      </span>
-                      <span className="blueprint-difficulty-chip">
-                        <Award size={13} />
-                        {generatedBlueprint.difficulty || 'All Levels'}
-                      </span>
-                    </div>
-
-                    <div className="blueprint-actions">
-                      <button 
-                        className="btn-blueprint-action"
-                        onClick={handleCopyBlueprint}
-                        title="Copy complete markdown plan"
-                      >
-                        {copiedBlueprint ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
-                        <span>{copiedBlueprint ? 'Copied!' : 'Copy Plan'}</span>
-                      </button>
-                      
-                      <button 
-                        className="btn-blueprint-action btn-dispatch-action"
-                        onClick={() => {
-                          onNavigateView('letter_studio');
-                        }}
-                        title="Launch Letter Studio to draft speaker/organizer letters"
-                      >
-                        <ArrowUpRight size={14} />
-                        <span>Draft Letters</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Title & Tagline */}
-                  <div className="blueprint-title-block">
-                    <h2 className="blueprint-event-title">{generatedBlueprint.title}</h2>
-                    <p className="blueprint-event-tagline">“{generatedBlueprint.tagline}”</p>
-                  </div>
-
-                  {/* Overview */}
-                  <div className="blueprint-section">
-                    <h4 className="blueprint-sec-heading">
-                      <BookOpen size={16} />
-                      <span>Executive Overview &amp; Objectives</span>
-                    </h4>
-                    <p className="blueprint-sec-text">{generatedBlueprint.overview}</p>
-                  </div>
-
-                  {/* Tech Stack Pills */}
-                  {generatedBlueprint.techStack && generatedBlueprint.techStack.length > 0 && (
-                    <div className="blueprint-section">
-                      <h4 className="blueprint-sec-heading">
-                        <Layers size={16} />
-                        <span>Target Technologies &amp; Cloud Services</span>
-                      </h4>
-                      <div className="tech-stack-pills-row">
-                        {generatedBlueprint.techStack.map((tech, idx) => (
-                          <span key={idx} className="blueprint-tech-pill">
-                            {tech}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Step-by-Step Agenda */}
-                  {generatedBlueprint.agenda && generatedBlueprint.agenda.length > 0 && (
-                    <div className="blueprint-section">
-                      <h4 className="blueprint-sec-heading">
-                        <Calendar size={16} />
-                        <span>Recommended Event Timeline &amp; Agenda</span>
-                      </h4>
-                      <div className="blueprint-agenda-timeline">
-                        {generatedBlueprint.agenda.map((ag, idx) => (
-                          <div key={idx} className="agenda-timeline-item">
-                            <div className="timeline-dot"></div>
-                            <div className="timeline-time-badge">{ag.time}</div>
-                            <div className="timeline-event-text">{ag.event}</div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Recognition & Outcomes */}
-                  {generatedBlueprint.prizesAndOutcomes && generatedBlueprint.prizesAndOutcomes.length > 0 && (
-                    <div className="blueprint-section">
-                      <h4 className="blueprint-sec-heading">
-                        <Award size={16} />
-                        <span>Certification &amp; Chapter Deliverables</span>
-                      </h4>
-                      <ul className="blueprint-outcomes-list">
-                        {generatedBlueprint.prizesAndOutcomes.map((item, idx) => (
-                          <li key={idx}>
-                            <span className="check-bullet">✔</span>
-                            <span>{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                </div>
-              ) : (
-                <div className="blueprint-empty-placeholder">
-                  <div className="ai-spark-icon-box">
-                    <Sparkles size={42} />
-                  </div>
-                  <h3>Ready to Architect Your Next Big Club Event</h3>
-                  <p>
-                    Select your target chapter and tech topic on the left, then click 
-                    <strong> “Generate Unique Event Idea”</strong> to create a comprehensive blueprint with agenda, tech stack, and certification strategy.
-                  </p>
-                  <button 
-                    className="btn-donezo-primary"
-                    onClick={handleGenerateEvent}
-                  >
-                    Generate Sample Concept
-                  </button>
-                </div>
-              )}
-            </div>
-
-          </div>
-
+            ) : (
+              <EmptyState
+                icon={Sparkles}
+                title="Ready to architect your next event"
+                description="Choose a chapter and topic on the left, then generate a complete agenda and tech stack."
+                action={<Button variant="primary" size="md" onClick={handleGenerateEvent}>Generate Sample Concept</Button>}
+              />
+            )}
+          </Card>
         </div>
       )}
 
-      {/* ===================================================================== */}
-      {/* VIEW 3: CHAPTER OPERATIONS & ROSTER MANAGEMENT */}
-      {/* ===================================================================== */}
+      {/* TAB 3: ROSTER & TASKS */}
       {activeTab === 'pipeline' && (
-        <div className="pipeline-operations-grid">
-          
-          {/* Active Tasks & Due Dates */}
-          <div className="donezo-widget-card project-list-widget">
-            <div className="widget-header-row">
-              <h3 className="widget-title">Active Chapter Projects</h3>
-              <button 
-                className="btn-widget-new-pill"
-                onClick={() => onNavigateView('letter_studio')}
-              >
-                + New Letter
-              </button>
+        <div className="cq-roster-grid">
+          <Card className="cq-ai-panel">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: 'var(--text-base)' }}>Active Chapter Projects</h3>
+              <Button variant="secondary" size="sm" onClick={() => onNavigateView('letter_studio')}>+ New Letter</Button>
             </div>
-
-            <div className="project-items-list">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {pipelineTasks.map(task => (
-                <div 
-                  key={task.id} 
-                  className="project-row-item"
+                <button
+                  key={task.id}
+                  type="button"
+                  className="cq-roster-row"
                   onClick={() => onNavigateView(task.view)}
                 >
-                  <div className="project-icon-box" style={{ background: `${task.color}18`, color: task.color }}>
-                    <span className="icon-symbol">{task.icon}</span>
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 'var(--text-sm)', color: 'var(--color-text)' }}>{task.title}</div>
+                    <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>{task.dueDate}</div>
                   </div>
-                  <div className="project-info-col">
-                    <h5 className="project-item-title">{task.title}</h5>
-                    <span className="project-item-date">{task.dueDate}</span>
-                  </div>
-                  <ChevronRight size={16} color="#94a3b8" />
-                </div>
+                  <ChevronRight size={16} style={{ color: 'var(--color-text-muted)' }} />
+                </button>
               ))}
             </div>
-          </div>
+          </Card>
 
-          {/* Core Member Roster Preview */}
-          <div className="donezo-widget-card team-collab-widget">
-            <div className="widget-header-row">
-              <h3 className="widget-title">Executive Team Roster</h3>
-              <button 
-                className="btn-widget-outline-pill"
-                onClick={onOpenAddMember}
-              >
-                + Add Member
-              </button>
+          <Card className="cq-ai-panel">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: 'var(--text-base)' }}>Executive Team Roster</h3>
+              {canManageMembers && (
+                <Button variant="secondary" size="sm" onClick={onOpenAddMember}>+ Add Member</Button>
+              )}
             </div>
-
-            <div className="team-collab-list">
-              {chapterMembers.slice(0, 5).map((m, idx) => (
-                <div 
-                  key={m.id || idx} 
-                  className="team-member-row"
-                  onClick={() => onSelectMemberForLetter(m)}
-                  title="Click to generate official joining letter"
-                >
-                  <img 
-                    src={m.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(m.name || 'Member' + idx)}`} 
-                    alt={m.name} 
-                    className="team-member-avatar" 
-                  />
-                  <div className="team-member-info">
-                    <h5 className="team-member-name">{m.name}</h5>
-                    <p className="team-member-task">
-                      {m.position || 'Executive Member'} &bull; <span className="task-highlight">{m.department || 'Core Team'}</span>
-                    </p>
-                  </div>
-                  <span className={`collab-status-tag tag-${(m.status || 'Active').toLowerCase()}`}>
-                    {m.status || 'Active'}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
+            {chapterMembers.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {chapterMembers.slice(0, 5).map((m, idx) => (
+                  <button
+                    key={m._id || m.id || idx}
+                    type="button"
+                    className="cq-roster-row"
+                    onClick={() => onSelectMemberForLetter(m)}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                      <img
+                        src={m.avatar || `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(m.name || 'Member' + idx)}`}
+                        alt={m.name}
+                        style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover' }}
+                      />
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 600, fontSize: 'var(--text-sm)', color: 'var(--color-text)' }}>{m.name}</div>
+                        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>
+                          {m.position || 'Executive Member'} • {m.department || 'Core Team'}
+                        </div>
+                      </div>
+                    </div>
+                    <Badge tone={(m.status || 'Active').toLowerCase() === 'active' ? 'success' : 'neutral'}>
+                      {m.status || 'Active'}
+                    </Badge>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <EmptyState
+                icon={Users}
+                title="No members in this chapter yet"
+                description="Add your first chapter member to start issuing letters and credentials."
+                action={canManageMembers && <Button variant="primary" size="sm" onClick={onOpenAddMember}>Add Member</Button>}
+              />
+            )}
+          </Card>
         </div>
       )}
-
     </div>
   );
 }

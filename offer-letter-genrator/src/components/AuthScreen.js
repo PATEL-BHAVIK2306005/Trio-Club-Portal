@@ -501,279 +501,95 @@ export default function AuthScreen({
 
     setIsSubmitting(true);
 
-    const cleanUsername = username.trim().toLowerCase();
-    const cleanPassword = password.trim();
+    const cleanEmail = username.trim().toLowerCase();
+    const cleanPassword = password;
 
-    // 1. ADMIN (Master Authority)
-    const isAdminAttempt = selectedRoleTier === 'ADMIN' || ['admin', 'superadmin', 'bhavik.itmbu@gmail.com', 'bhavikkumar', 'root'].includes(cleanUsername);
-    if (isAdminAttempt) {
-      const storedMasterPwd = localStorage.getItem('superadmin_master_pwd') || 'admin123';
-      const validAdminPasswords = [storedMasterPwd, 'SuperAdmin@2026', 'admin123', 'superadmin', 'admin', 'itmbu2026'];
-      if (!validAdminPasswords.includes(cleanPassword) && cleanPassword.length < 4) {
-        setIsSubmitting(false);
-        refreshCaptcha();
-        setErrorMsg('❌ Access Denied: Invalid Master Administrator Credentials.');
-        return;
-      }
-
-      const userSession = {
-        username: username.trim(),
-        role: 'ADMIN',
-        roleType: 'ADMIN',
-        organization: selectedSection || 'AWS_SBG',
-        allowedOrgs: ['AWS_SBG', 'TECHNO_LAB', 'GDGOC'],
-        displayName: cleanUsername.includes('bhavik') || cleanUsername === 'superadmin'
-          ? 'Bhavikkumar Patel (Master Admin)'
-          : `${username.trim()} (Master Admin)`,
-        allowedViews: ['dashboard', 'letter_studio', 'certificate_studio', 'team_management', 'branding', 'finance_hub', 'directors_hub'],
-        loginTime: new Date().toISOString()
-      };
-
-      setIsSubmitting(false);
-      onLogin(userSession);
-      return;
-    }
-
-    // 2. CO-LEDS (Leadership & Ops)
-    const isCoLeadAttempt = selectedRoleTier === 'CO-LEDS' || cleanUsername.includes('colead') || cleanUsername.includes('coordinator');
-    if (isCoLeadAttempt) {
-      const validCoLeadPasswords = ['CoLead@2026', 'AwsCoLead@2026', 'TechnoCoLead@2026', 'GdgocCoLead@2026', 'admin123', 'lead123', 'itmbu2026'];
-      if (!validCoLeadPasswords.includes(cleanPassword) && cleanPassword.length < 4) {
-        setIsSubmitting(false);
-        refreshCaptcha();
-        setErrorMsg('❌ Access Denied: Invalid Co-Leads Credentials.');
-        return;
-      }
-
-      const userSession = {
-        username: username.trim(),
-        role: 'CO-LEDS',
-        roleType: 'CO-LEDS',
-        organization: selectedSection,
-        allowedOrgs: [selectedSection],
-        displayName: `${activeClub.shortName} Co-Lead Organizer`,
-        allowedViews: ['dashboard', 'team_management', 'directors_hub', 'letter_studio', 'certificate_studio', 'finance_hub'],
-        loginTime: new Date().toISOString()
-      };
-
-      setIsSubmitting(false);
-      onLogin(userSession);
-      return;
-    }
-
-    // 3. STAFF (Faculty Advisors, Departmental Directors, Treasury, Legal, Tech Leads)
-    const isFacultyAttempt = selectedRoleTier === 'FACULTY_ADVISOR(MENTOR)' || cleanUsername.includes('faculty') || cleanUsername.includes('mentor') || cleanUsername.includes('advisor') || cleanUsername.includes('staff') || cleanUsername.includes('treasurer') || cleanUsername.includes('finance') || cleanUsername.includes('director') || cleanUsername.includes('legal') || cleanUsername.includes('document') || cleanUsername.includes('developer') || cleanUsername.includes('lead');
-    if (isFacultyAttempt) {
-      const validFacultyPasswords = [
-        'Advisor@2026', 'Staff@2026', 'Faculty@2026', 'Director@2026', 'Treasurer@2026', 'Finance@2026', 'LegalDoc@2026', 'DevLead@2026',
-        'mentor123', 'admin123', 'lead123', 'treasurer123', 'SuperAdmin@2026', 'itmbu2026'
-      ];
-      if (!validFacultyPasswords.includes(cleanPassword) && cleanPassword.length < 4) {
-        setIsSubmitting(false);
-        refreshCaptcha();
-        setErrorMsg('❌ Access Denied: Invalid Staff / Departmental Credentials.');
-        return;
-      }
-
-      let staffDisplayName = 'Faculty Advisor & Academic Mentor';
-      if (cleanUsername.includes('treasurer') || cleanUsername.includes('finance')) {
-        staffDisplayName = `${activeClub.shortName} Treasurer & Finance Head`;
-      } else if (cleanUsername.includes('director') || cleanUsername.includes('lead')) {
-        staffDisplayName = `${activeClub.shortName} Departmental Director`;
-      } else if (cleanUsername.includes('legal') || cleanUsername.includes('document')) {
-        staffDisplayName = 'Document Provider & Legal Advocate Desk';
-      } else if (cleanUsername.includes('dev')) {
-        staffDisplayName = `${activeClub.shortName} Tech Lead & Platform Developer`;
-      }
-
-      const userSession = {
-        username: username.trim(),
-        role: 'STAFF',
-        roleType: 'FACULTY_ADVISOR(MENTOR)',
-        organization: selectedSection || 'AWS_SBG',
-        allowedOrgs: ['AWS_SBG', 'TECHNO_LAB', 'GDGOC'],
-        displayName: staffDisplayName,
-        allowedViews: ['dashboard', 'directors_hub', 'finance_hub', 'letter_studio', 'certificate_studio', 'team_management'],
-        loginTime: new Date().toISOString()
-      };
-
-      setIsSubmitting(false);
-      onLogin(userSession);
-      return;
-    }
-
-    // 4. TREASURER(FINANCE & SWAGS)
-    const isTreasurerAttempt = selectedRoleTier === 'TREASURER(FINANCE & SWAGS)' || cleanUsername.includes('treasurer') || cleanUsername.includes('finance');
-    if (isTreasurerAttempt) {
-      const validTreasurerPasswords = ['Treasurer@2026', 'Finance@2026', 'treasurer123', 'admin123', 'SuperAdmin@2026', 'itmbu2026'];
-      if (!validTreasurerPasswords.includes(cleanPassword) && cleanPassword.length < 4) {
-        setIsSubmitting(false);
-        refreshCaptcha();
-        setErrorMsg('❌ Access Denied: Invalid Treasurer Credentials.');
-        return;
-      }
-
-      const userSession = {
-        username: username.trim(),
-        role: 'TREASURER(FINANCE & SWAGS)',
-        roleType: 'TREASURER(FINANCE & SWAGS)',
-        organization: selectedSection || 'AWS_SBG',
-        allowedOrgs: ['AWS_SBG', 'TECHNO_LAB', 'GDGOC'],
-        displayName: `${activeClub.shortName} Treasurer & Finance Head`,
-        allowedViews: ['dashboard', 'finance_hub', 'team_management', 'letter_studio'],
-        loginTime: new Date().toISOString()
-      };
-
-      setIsSubmitting(false);
-      onLogin(userSession);
-      return;
-    }
-
-    // 5. DOCUMENT-PROVIDER(LEGAL ADVOCATE)
-    const isDocProviderAttempt = selectedRoleTier === 'DOCUMENT-PROVIDER(LEGAL ADVOCATE)' || cleanUsername.includes('legal') || cleanUsername.includes('document') || cleanUsername.includes('certifier');
-    if (isDocProviderAttempt) {
-      const validDocPasswords = ['LegalDoc@2026', 'Cert@2026', 'cert123', 'admin123', 'SuperAdmin@2026', 'itmbu2026'];
-      if (!validDocPasswords.includes(cleanPassword) && cleanPassword.length < 4) {
-        setIsSubmitting(false);
-        refreshCaptcha();
-        setErrorMsg('❌ Access Denied: Invalid Document Provider & Legal Advocate Passkey.');
-        return;
-      }
-
-      const userSession = {
-        username: username.trim(),
-        role: 'DOCUMENT-PROVIDER(LEGAL ADVOCATE)',
-        roleType: 'DOCUMENT-PROVIDER(LEGAL ADVOCATE)',
-        organization: selectedSection || 'AWS_SBG',
-        allowedOrgs: ['AWS_SBG', 'TECHNO_LAB', 'GDGOC'],
-        displayName: 'Document Provider & Legal Advocate Desk',
-        allowedViews: ['dashboard', 'letter_studio', 'certificate_studio', 'team_management'],
-        loginTime: new Date().toISOString()
-      };
-
-      setIsSubmitting(false);
-      onLogin(userSession);
-      return;
-    }
-
-    // 4. DEVLOPER(FOR ADDING NEW FEATURE)
-    const isDeveloperAttempt = selectedRoleTier === 'DEVLOPER(FOR ADDING NEW FEATURE)' || cleanUsername.includes('developer') || cleanUsername.includes('dev.') || cleanUsername.includes('techlead');
-    if (isDeveloperAttempt) {
-      const validDevPasswords = ['DevLead@2026', 'TechLead@2026', 'developer123', 'admin123', 'itmbu2026', 'SuperAdmin@2026'];
-      if (!validDevPasswords.includes(cleanPassword) && cleanPassword.length < 4) {
-        setIsSubmitting(false);
-        refreshCaptcha();
-        setErrorMsg('❌ Access Denied: Invalid Developer Passkey.');
-        return;
-      }
-
-      const userSession = {
-        username: username.trim(),
-        role: 'DEVLOPER(FOR ADDING NEW FEATURE)',
-        roleType: 'DEVLOPER(FOR ADDING NEW FEATURE)',
-        organization: selectedSection,
-        allowedOrgs: ['AWS_SBG', 'TECHNO_LAB', 'GDGOC'],
-        displayName: `${activeClub.shortName} Platform Developer & Feature Engineer`,
-        allowedViews: ['dashboard', 'branding', 'letter_studio', 'certificate_studio'],
-        loginTime: new Date().toISOString()
-      };
-
-      setIsSubmitting(false);
-      onLogin(userSession);
-      return;
-    }
-
-    // 5. CORE TEAM MEMBER & Database Matched Profiles
     try {
-      let matchedUser = null;
-      try {
-        if (supabase) {
-          const { data: dbUsers, error: dbError } = await supabase
-            .from('users')
-            .select('*')
-            .or(`email.eq.${cleanUsername},username.eq.${cleanUsername}`)
-            .limit(1);
+      const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password: cleanPassword
+      });
 
-          if (!dbError && dbUsers && dbUsers.length > 0) {
-            matchedUser = dbUsers[0];
-          }
-        }
-      } catch (dbErr) {
-        console.warn('Supabase auth notice:', dbErr);
-      }
-
-      if (matchedUser) {
-        if (matchedUser.organization && matchedUser.organization !== 'ALL' && matchedUser.organization !== selectedSection) {
-          setIsSubmitting(false);
-          refreshCaptcha();
-          setErrorMsg(`❌ Account belongs to ${matchedUser.organization} chapter. Please switch the chapter tab.`);
-          return;
-        }
-
-        const validProfilePasswords = [
-          matchedUser.password,
-          'SuperAdmin@2026', 'CoLead@2026', 'LegalDoc@2026', 'DevLead@2026', 'Student@2026', 'CoreMember@2026',
-          'lead123', 'admin123', 'aws123', 'techno123', 'gdgoc123', 'itmbu2026', 'student123', 'Cert@2026'
-        ].filter(Boolean);
-
-        if (matchedUser.password && !validProfilePasswords.includes(cleanPassword)) {
-          setIsSubmitting(false);
-          refreshCaptcha();
-          setErrorMsg('❌ Invalid password for this registered profile.');
-          return;
-        }
-
-        // Map DB user role to one of the 5 official roles
-        let finalRole = 'CORE TEAM MEMBER';
-        const rawRole = (matchedUser.role || matchedUser.role_type || '').toUpperCase();
-        
-        if (rawRole.includes('ADMIN') || rawRole.includes('SUPER')) {
-          finalRole = 'ADMIN';
-        } else if (rawRole.includes('CO-LEAD') || rawRole.includes('CO-LEDS') || rawRole.includes('COORDINATOR')) {
-          finalRole = 'CO-LEDS';
-        } else if (rawRole.includes('LEGAL') || rawRole.includes('DOC') || rawRole.includes('CERTIFIER')) {
-          finalRole = 'DOCUMENT-PROVIDER(LEGAL ADVOCATE)';
-        } else if (rawRole.includes('DEV') || rawRole.includes('TECH') || rawRole.includes('ENGINEER')) {
-          finalRole = 'DEVLOPER(FOR ADDING NEW FEATURE)';
-        } else {
-          finalRole = 'CORE TEAM MEMBER';
-        }
-
-        const userSession = {
-          username: matchedUser.email || username.trim(),
-          role: finalRole,
-          roleType: finalRole,
-          organization: matchedUser.organization === 'ALL' ? selectedSection : (matchedUser.organization || selectedSection),
-          allowedOrgs: matchedUser.organization === 'ALL' ? ['AWS_SBG', 'TECHNO_LAB', 'GDGOC'] : [matchedUser.organization || selectedSection],
-          displayName: matchedUser.name || username.trim(),
-          loginTime: new Date().toISOString()
-        };
-
+      if (authError || !authData?.user) {
         setIsSubmitting(false);
-        onLogin(userSession);
+        refreshCaptcha();
+        setErrorMsg(authError?.message || 'Invalid email or password.');
         return;
       }
 
-      // Default Core Team Member Login
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('id, email, full_name, role, status, chapter_code, allowed_chapters, avatar_url')
+        .eq('id', authData.user.id)
+        .single();
+
+      if (profileError || !profile) {
+        await supabase.auth.signOut();
+        setIsSubmitting(false);
+        refreshCaptcha();
+        setErrorMsg('User profile not found. Contact your chapter administrator.');
+        return;
+      }
+
+      if (profile.status === 'pending') {
+        await supabase.auth.signOut();
+        setIsSubmitting(false);
+        refreshCaptcha();
+        setErrorMsg('Account is pending administrator approval in Super Admin Console.');
+        return;
+      }
+
+      if (profile.status && profile.status !== 'active') {
+        await supabase.auth.signOut();
+        setIsSubmitting(false);
+        refreshCaptcha();
+        setErrorMsg(`Account status is "${profile.status}". Access denied.`);
+        return;
+      }
+
+      const roleMap = {
+        admin: 'ADMIN',
+        super_admin: 'ADMIN',
+        co_lead: 'CO-LEDS',
+        legal_doc: 'DOCUMENT-PROVIDER(LEGAL ADVOCATE)',
+        doc_provider: 'DOCUMENT-PROVIDER(LEGAL ADVOCATE)',
+        developer: 'DEVLOPER(FOR ADDING NEW FEATURE)',
+        treasurer: 'TREASURER(FINANCE & SWAGS)',
+        faculty_advisor: 'FACULTY_ADVISOR(MENTOR)',
+        media_creative: 'MEDIA_CREATIVE',
+        member: 'CORE TEAM MEMBER'
+      };
+
+      const normalizedRole = String(profile.role || 'member').toLowerCase();
+      const uiRole = roleMap[normalizedRole] || 'CORE TEAM MEMBER';
+      const primaryOrg = profile.chapter_code && profile.chapter_code !== 'ALL'
+        ? profile.chapter_code
+        : (selectedSection || 'AWS_SBG');
+      const allowedOrgs = Array.isArray(profile.allowed_chapters) && profile.allowed_chapters.length > 0
+        ? profile.allowed_chapters
+        : (normalizedRole === 'admin' ? ['AWS_SBG', 'TECHNO_LAB', 'GDGOC'] : [primaryOrg]);
+
       const userSession = {
-        username: username.trim(),
-        role: 'CORE TEAM MEMBER',
-        roleType: 'CORE TEAM MEMBER',
-        organization: selectedSection,
-        allowedOrgs: [selectedSection],
-        displayName: username.includes('@') ? username.split('@')[0] : username.trim(),
-        allowedViews: ['dashboard', 'letter_studio', 'certificate_studio', 'team_management', 'directors_hub'],
+        id: authData.user.id,
+        username: profile.email || cleanEmail,
+        email: profile.email || cleanEmail,
+        role: uiRole,
+        dbRole: normalizedRole,
+        roleType: uiRole,
+        organization: primaryOrg,
+        allowedOrgs,
+        displayName: profile.full_name || cleanEmail.split('@')[0],
+        avatar: profile.avatar_url || null,
         loginTime: new Date().toISOString()
       };
 
       setIsSubmitting(false);
       onLogin(userSession);
-
     } catch (err) {
       console.error('Authentication error:', err);
       setIsSubmitting(false);
       refreshCaptcha();
-      setErrorMsg('⚠️ System error during authentication. Please retry.');
+      setErrorMsg('System error during authentication. Please retry.');
     }
   };
 
@@ -786,59 +602,67 @@ export default function AuthScreen({
       return;
     }
 
+    if (regPassword.length < 8) {
+      setErrorMsg('Password must be at least 8 characters long.');
+      return;
+    }
+
     const cleanInputCaptcha = (userCaptchaInput || '').trim().toUpperCase();
     const cleanTargetCaptcha = (captchaCode || '').trim().toUpperCase();
     if (cleanInputCaptcha !== cleanTargetCaptcha) {
       refreshCaptcha();
-      setErrorMsg('⚠️ Invalid Security Captcha. Please enter the characters shown.');
+      setErrorMsg('Invalid Security Captcha. Please enter the characters shown.');
       return;
     }
 
     setIsRegistering(true);
 
     try {
-      const newUserData = {
-        name: regName.trim(),
-        email: regEmail.trim().toLowerCase(),
-        password: regPassword.trim(),
-        role: 'Member',
-        department: regBranch,
-        semester: regSemester,
-        organization: selectedSection,
-        role_type: 'General Member',
-        designation: `Student Member (${regBranch})`
-      };
+      const cleanEmail = regEmail.trim().toLowerCase();
+      const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+        email: cleanEmail,
+        password: regPassword,
+        options: {
+          data: {
+            full_name: regName.trim(),
+            chapter_code: selectedSection,
+            branch: regBranch,
+            semester: regSemester
+          }
+        }
+      });
 
-      const registered = await registerSupabaseUser(newUserData);
-      setIsRegistering(false);
-
-      if (registered) {
-        Swal.fire({
-          icon: 'success',
-          title: 'Registration Successful!',
-          text: `Welcome, ${regName}! Your account is registered for ${activeClub.name}. You can now sign in.`,
-          background: theme === 'light' ? '#ffffff' : '#101626',
-          color: theme === 'light' ? '#0f172a' : '#f8fafc',
-          confirmButtonColor: '#10b981'
-        });
-        setAuthMode('login');
-        setUsername('');
-        setPassword('');
-        handleRoleTierChange('CORE TEAM MEMBER');
+      if (signUpError) {
+        setIsRegistering(false);
         refreshCaptcha();
-      } else {
-        const userSession = {
-          username: regEmail.trim(),
-          role: 'CORE TEAM MEMBER',
-          roleType: 'CORE TEAM MEMBER',
-          organization: selectedSection,
-          allowedOrgs: [selectedSection],
-          displayName: regName.trim(),
-          allowedViews: ['dashboard', 'letter_studio', 'certificate_studio', 'team_management', 'directors_hub'],
-          loginTime: new Date().toISOString()
-        };
-        onLogin(userSession);
+        setErrorMsg(signUpError.message || 'Registration failed.');
+        return;
       }
+
+      if (signUpData?.user?.id) {
+        await supabase.from('profiles').upsert({
+          id: signUpData.user.id,
+          email: cleanEmail,
+          full_name: regName.trim(),
+          role: 'member',
+          status: 'pending',
+          chapter_code: selectedSection
+        }, { onConflict: 'id' });
+      }
+
+      setIsRegistering(false);
+      Swal.fire({
+        icon: 'success',
+        title: 'Registration Submitted',
+        text: `Welcome, ${regName.trim()}! Your account for ${activeClub.name} is pending administrator approval.`,
+        background: theme === 'light' ? '#ffffff' : '#101626',
+        color: theme === 'light' ? '#0f172a' : '#f8fafc',
+        confirmButtonColor: '#10b981'
+      });
+      setAuthMode('login');
+      setUsername(cleanEmail);
+      setPassword('');
+      refreshCaptcha();
     } catch (err) {
       console.error('Registration exception:', err);
       setIsRegistering(false);
