@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import Swal from 'sweetalert2';
 import { QRCodeSVG } from 'qrcode.react';
-import BulkView from './BULK VIEW';
+import BulkView from './BulkView';
 import {
   EVENT_CATEGORIES,
   generateCertificateId,

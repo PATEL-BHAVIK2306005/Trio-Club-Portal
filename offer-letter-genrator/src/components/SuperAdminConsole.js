@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Swal from 'sweetalert2';
+import { supabase } from '../lib/supabaseClient';
 import UsersTable from './UsersTable';
 import { getMasterSmtpConfig, saveMasterSmtpConfig, sendDirectReactEmail, sendWelcomeOnboardingEmail, fetchMasterSmtpConfigFromSupabase, subscribeToSmtpConfigRealtime } from '../services/reactEmailService';
 import { getStoredKeys, saveStoredKeys, generateAiEventIdea } from '../services/newsAndAiService';
@@ -486,7 +487,6 @@ export default function SuperAdminConsole({
         username: userFormData.username,
         email: userFormData.email,
         role: userFormData.role,
-        password: userFormData.password || u.password || 'admin123',
         organization: userFormData.role === 'SUPER_ADMIN' || userFormData.role === 'FACULTY_ADVISOR' || userFormData.role === 'VIEWER_AUDITOR' ? 'ALL' : userFormData.organization
       } : u);
 

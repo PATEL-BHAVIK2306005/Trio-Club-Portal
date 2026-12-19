@@ -27,6 +27,7 @@ export default function CertifierEmailModal({
   const [customGreetingNote, setCustomGreetingNote] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [activeTab, setActiveTab] = useState('compose'); // 'compose' | 'settings' | 'logs'
+  const [letterType, setLetterType] = useState('joining'); // 'joining' | 'termination'
   const [mobileSubTab, setMobileSubTab] = useState('editor'); // 'editor' | 'preview'
   const [copiedStatus, setCopiedStatus] = useState(false);
   const [copiedTextStatus, setCopiedTextStatus] = useState(false);
@@ -56,7 +57,9 @@ export default function CertifierEmailModal({
   const issueDate = letterConfig.issueDate || new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   const officialSenderEmail = (isAWS ? smtpMaster.awsEmail : (isTechno ? smtpMaster.technoEmail : smtpMaster.gdgocEmail)) || activeClub.email || smtpMaster.globalDefaultEmail || 'aws.itmbu@gmail.com';
 
-  const subject = `🎉 Congratulations ${member.name}! Official Appointment & Joining Letter from ${activeClub.name}`;
+  const subject = letterType === 'termination'
+    ? `Official Notice of Tenure Conclusion / Termination — ${member.name} | ${activeClub.name}`
+    : `🎉 Congratulations ${member.name}! Official Appointment & Joining Letter from ${activeClub.name}`;
 
   // Certifier.io Style HTML Template
   const certifierHtml = `<!DOCTYPE html>
@@ -76,7 +79,7 @@ export default function CertifierEmailModal({
           <tr>
             <td style="background: linear-gradient(135deg, ${activeClub.primaryColor || '#ff9900'} 0%, #0f172a 100%); padding: 32px 24px; text-align: center;">
               <div style="display: inline-block; padding: 5px 14px; background: rgba(255,255,255,0.2); border-radius: 20px; font-size: 11px; font-weight: 800; color: #ffffff; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 12px; border: 1px solid rgba(255,255,255,0.3);">
-                ★ OFFICIAL VERIFIED APPOINTMENT ★
+                ${letterType === 'termination' ? '★ OFFICIAL TENURE CONCLUSION / TERMINATION NOTICE ★' : '★ OFFICIAL VERIFIED APPOINTMENT ★'}
               </div>
               <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;">
                 ${activeClub.name.toUpperCase()}
@@ -90,12 +93,15 @@ export default function CertifierEmailModal({
           <!-- Hero Greeting Section (Certifier.io Style) -->
           <tr>
             <td style="padding: 36px 32px 20px 32px; text-align: center;">
-              <div style="font-size: 46px; margin-bottom: 10px;">🎉</div>
+              <div style="font-size: 46px; margin-bottom: 10px;">${letterType === 'termination' ? '📄' : '🎉'}</div>
               <h2 style="margin: 0 0 8px 0; font-size: 26px; font-weight: 800; color: #0f172a; letter-spacing: -0.5px;">
-                Congratulations, ${member.name}!
+                ${letterType === 'termination' ? `Notice of Tenure Conclusion, ${member.name}` : `Congratulations, ${member.name}!`}
               </h2>
               <p style="margin: 0; font-size: 15px; color: #475569; line-height: 1.6;">
-                We are pleased to officially announce your appointment as <strong style="color: #0f172a;">${member.designation || member.roleType}</strong> in the <strong>${member.department || 'Core Team'}</strong> for <strong>${tenure}</strong>.
+                ${letterType === 'termination'
+                  ? `This is an official notice regarding the conclusion/termination of your tenure as <strong style="color: #0f172a;">${member.designation || member.roleType}</strong> in the <strong>${member.department || 'Core Team'}</strong> effective <strong>${issueDate}</strong>. We appreciate your contributions during <strong>${tenure}</strong>.`
+                  : `We are pleased to officially announce your appointment as <strong style="color: #0f172a;">${member.designation || member.roleType}</strong> in the <strong>${member.department || 'Core Team'}</strong> for <strong>${tenure}</strong>.`
+                }
               </p>
             </td>
           </tr>
@@ -517,6 +523,42 @@ ITM (sls) Baroda University, Vadodara
                 background: 'rgba(15, 23, 42, 0.6)'
               }}
             >
+
+              {/* Letter Type Switcher: Joining vs Termination */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                <button
+                  type="button"
+                  onClick={() => setLetterType('joining')}
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: '8px',
+                    border: letterType === 'joining' ? '1.5px solid #0284c7' : '1px solid rgba(255,255,255,0.12)',
+                    background: letterType === 'joining' ? 'rgba(2, 132, 199, 0.2)' : 'rgba(30, 41, 59, 0.6)',
+                    color: '#f8fafc',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  Offer / Joining Email
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLetterType('termination')}
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: '8px',
+                    border: letterType === 'termination' ? '1.5px solid #ef4444' : '1px solid rgba(255,255,255,0.12)',
+                    background: letterType === 'termination' ? 'rgba(239, 68, 68, 0.2)' : 'rgba(30, 41, 59, 0.6)',
+                    color: '#f8fafc',
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  Termination Letter Email
+                </button>
+              </div>
 
               {/* Official Sender Box */}
               <div style={{ background: 'rgba(30, 41, 59, 0.7)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '10px', padding: '12px' }}>
