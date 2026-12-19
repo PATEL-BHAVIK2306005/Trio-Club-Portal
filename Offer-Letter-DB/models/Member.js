@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const memberSchema = new mongoose.Schema({
   organization: {
     type: String,
-    enum: ['AWS_SBG', 'TECHNO_LAB'],
+    enum: ['AWS_SBG', 'TECHNO_LAB', 'GDGOC'],
     default: 'AWS_SBG',
     required: true
   },
@@ -18,7 +18,7 @@ const memberSchema = new mongoose.Schema({
   },
   roleType: {
     type: String,
-    enum: ['Organizer', 'Co-Organizer', 'Director', 'Co-Lead', 'Head', 'Core Member', 'Student Advisor', 'Faculty Mentor', 'Lead Coordinator'],
+    enum: ['Organizer', 'Co-Organizer', 'Director', 'Co-Lead', 'Head', 'Core Member', 'General Member', 'Student Advisor', 'Faculty Mentor', 'Lead Coordinator'],
     default: 'Core Member'
   },
   designation: {
