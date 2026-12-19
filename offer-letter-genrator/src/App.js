@@ -959,12 +959,16 @@ function App() {
       setTimeout(() => setDbSaveStatus(''), 4000);
 
       Swal.fire({
-        title: 'Saved to Cloud Database!',
-        text: `Official crests, logos, and letterhead configurations for ${targetOrg} have been synced.`,
+        toast: true,
+        position: 'top-end',
+        showConfirmButton: false,
+        timer: 2500,
+        timerProgressBar: true,
+        title: 'Saved to Cloud Database',
+        text: `${targetOrg} synced`,
         icon: 'success',
-        background: '#101626',
-        color: '#f8fafc',
-        confirmButtonColor: '#10b981'
+        background: appTheme === 'dark' ? '#111827' : '#ffffff',
+        color: appTheme === 'dark' ? '#f8fafc' : '#0f172a'
       });
     } catch (err) {
       console.error('Failed to sync branding:', err);
