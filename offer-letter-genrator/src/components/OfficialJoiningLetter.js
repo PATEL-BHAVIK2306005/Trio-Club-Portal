@@ -11,10 +11,15 @@ export default function OfficialJoiningLetter({
   advisorSignatureImage,
   mentorSignatureImage
 }) {
+  const isTermination = config.letterType === 'termination';
+
   if (!member) {
     return (
       <div className="empty-preview">
-        <p>Please select a team member from the roster to view and generate their official Joining Letter.</p>
+        <p>
+          Please select a team member from the roster to view and generate their official{' '}
+          {isTermination ? 'Termination Letter' : 'Joining Letter'}.
+        </p>
       </div>
     );
   }
@@ -25,6 +30,9 @@ export default function OfficialJoiningLetter({
 
   const refNumber = member.letterRefId || config.letterRefId || `${activeClub.refPrefix}-${member._id?.substring(0, 5) || '001'}`;
   const docDate = config.issueDate || new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const effectiveDate = config.terminationDate?.trim() || docDate;
+  const terminationReason = config.terminationReason?.trim() || 'Tenure Completion / Administrative Conclusion';
+  const terminationRemarks = config.terminationRemarks?.trim() || '';
   const tenureText = config.tenure || 'Academic Year 2026 – 2027';
 
   // Signatory details (configurable with fallbacks)
@@ -45,7 +53,7 @@ export default function OfficialJoiningLetter({
   return (
     <div className="letter-wrapper">
       <div className="letter-paper" id="printable-letter">
-        
+
         {/* Top Header Banner Accent Border */}
         <div className={`letter-top-accent ${isAWS ? 'accent-aws' : (activeClub.id === 'TECHNO_LAB' ? 'accent-techno' : 'accent-gdgoc')}`} style={{ background: activeClub.primaryColor }}></div>
 
@@ -116,10 +124,10 @@ export default function OfficialJoiningLetter({
               <div className="gdgoc-badge-logo">
                 <div className="gdgoc-pill-white">
                   <svg width="22" height="14" viewBox="0 0 120 76" fill="none" style={{ verticalAlign: 'middle', marginRight: '4px' }}>
-                    <line x1="42" y1="12" x2="16" y2="38" stroke="#EA4335" strokeWidth="14" strokeLinecap="round"/>
-                    <line x1="16" y1="38" x2="42" y2="64" stroke="#4285F4" strokeWidth="14" strokeLinecap="round"/>
-                    <line x1="78" y1="12" x2="104" y2="38" stroke="#0F9D58" strokeWidth="14" strokeLinecap="round"/>
-                    <line x1="104" y1="38" x2="78" y2="64" stroke="#FBBC04" strokeWidth="14" strokeLinecap="round"/>
+                    <line x1="42" y1="12" x2="16" y2="38" stroke="#EA4335" strokeWidth="14" strokeLinecap="round" />
+                    <line x1="16" y1="38" x2="42" y2="64" stroke="#4285F4" strokeWidth="14" strokeLinecap="round" />
+                    <line x1="78" y1="12" x2="104" y2="38" stroke="#0F9D58" strokeWidth="14" strokeLinecap="round" />
+                    <line x1="104" y1="38" x2="78" y2="64" stroke="#FBBC04" strokeWidth="14" strokeLinecap="round" />
                   </svg>
                   <span className="gdg-text-bold">GDG</span>
                 </div>
@@ -186,54 +194,105 @@ export default function OfficialJoiningLetter({
         </div>
 
         {/* Subject Header */}
-        <div className="letter-subject" style={{ borderLeftColor: activeClub.primaryColor }}>
+        <div
+          className={`letter-subject ${isTermination ? 'is-termination-subject' : ''}`}
+          style={{ borderLeftColor: isTermination ? '#b91c1c' : activeClub.primaryColor }}
+        >
           <strong>SUBJECT: </strong>
           <span className="subject-title">
-            OFFICIAL JOINING LETTER & APPOINTMENT AS <span className="subject-role">{member.designation.toUpperCase()}</span>
+            {isTermination ? (
+              <>
+                OFFICIAL NOTICE OF TENURE CONCLUSION &amp; TERMINATION AS{' '}
+                <span className="subject-role is-termination-role">{member.designation.toUpperCase()}</span>
+              </>
+            ) : (
+              <>
+                OFFICIAL JOINING LETTER &amp; APPOINTMENT AS{' '}
+                <span className="subject-role">{member.designation.toUpperCase()}</span>
+              </>
+            )}
           </span>
         </div>
 
         {/* Letter Body Text */}
-        <div className="letter-body">
-          <p className="salutation-line">Dear <strong>{member.name}</strong>,</p>
+        {isTermination ? (
+          <div className="letter-body">
+            <p className="salutation-line">Dear <strong>{member.name}</strong>,</p>
 
-          <p className="body-p">
-            On behalf of the <strong>{activeClub.name}</strong> at <strong>ITM (sls) Baroda University</strong>, in coordination with our faculty patrons, advisory board, and student leadership team, we are proud and delighted to issue this official <strong>Joining Letter</strong> welcoming you as <strong>{member.designation}</strong> in the <strong>{member.department}</strong> for the tenure <strong>{tenureText}</strong>.
-          </p>
+            <p className="body-p">
+              On behalf of the <strong>{activeClub.name}</strong> at <strong>ITM (sls) Baroda University</strong>, in coordination with our faculty patrons, advisory board, and student leadership team, this letter serves as an official notice regarding the conclusion and termination of your appointment as <strong>{member.designation}</strong> in the <strong>{member.department}</strong> ({tenureText}), effective <strong>{effectiveDate}</strong>.
+            </p>
 
-          <p className="body-p">
-            Your appointment recognizes your demonstrated technical enthusiasm, creative drive, and commitment toward building a premier technological ecosystem at ITMBU. {isCoLead && <strong>As the Associate Coordinator of your department, you are also entrusted with co-directing team workflows, coordinating project roadmaps, and mentoring junior team members.</strong>}
-          </p>
-
-          {/* Key Roles & Responsibilities Section */}
-          <div className="responsibilities-box">
-            <div className="resp-heading">
-              <strong>Key Roles & Responsibilities:</strong>
+            <div className="termination-meta-strip">
+              <div><strong>Effective Date:</strong> {effectiveDate}</div>
+              <div><strong>Category / Reason:</strong> {terminationReason}</div>
             </div>
-            <ul className="resp-list">
-              {member.responsibilities && member.responsibilities.length > 0 ? (
-                member.responsibilities.map((resp, idx) => (
-                  <li key={idx}>{resp}</li>
-                ))
-              ) : (
-                <>
-                  <li>Execute and support strategic departmental deliverables, technical workshops, and hackathons.</li>
-                  <li>Promote peer learning, open-source development, and technical skill advancement across campus.</li>
-                  <li>Represent {activeClub.shortName} ITMBU with high professional ethics and dedication.</li>
-                </>
-              )}
-              <li>Collaborate cross-functionally and uphold the core mission of student innovation at ITM (sls) Baroda University.</li>
-            </ul>
+
+            <p className="body-p">
+              {terminationRemarks
+                ? terminationRemarks
+                : `This administrative action has been formally recorded in the official ${activeClub.shortName} ITMBU chapter register following review by the student leadership and faculty advisory board.`}
+            </p>
+
+            {/* Exit Formalities & Handover Section */}
+            <div className="responsibilities-box termination-box">
+              <div className="resp-heading">
+                <strong>Exit Formalities, Handover &amp; Post-Tenure Obligations:</strong>
+              </div>
+              <ul className="resp-list">
+                <li>Relinquish all official administrative access, chapter repositories, and communication channels associated with your role on or before <strong>{effectiveDate}</strong>.</li>
+                <li>Complete handover of any pending departmental documentation, event assets, or active deliverables to the Lead Organizer or Department Head.</li>
+                <li>Cease representing yourself as an active office-bearer or authorized spokesperson of {activeClub.shortName} ITMBU from the effective date onward.</li>
+                <li>Maintain strict confidentiality regarding internal chapter records, member data, and institutional communications.</li>
+              </ul>
+            </div>
+
+            <p className="body-closing">
+              We acknowledge your association with {activeClub.name} during your tenure and wish you success in your future academic and professional endeavors.
+            </p>
           </div>
+        ) : (
+          <div className="letter-body">
+            <p className="salutation-line">Dear <strong>{member.name}</strong>,</p>
 
-          <p className="body-p">
-            During your tenure, you will receive executive mentorship, opportunities to lead flagship technical initiatives, specialized learning tracks, and official institutional credentials for your leadership contributions.
-          </p>
+            <p className="body-p">
+              On behalf of the <strong>{activeClub.name}</strong> at <strong>ITM (sls) Baroda University</strong>, in coordination with our faculty patrons, advisory board, and student leadership team, we are proud and delighted to issue this official <strong>Joining Letter</strong> welcoming you as <strong>{member.designation}</strong> in the <strong>{member.department}</strong> for the tenure <strong>{tenureText}</strong>.
+            </p>
 
-          <p className="body-closing">
-            We congratulate you on your appointment and eagerly look forward to building groundbreaking technical milestones together.
-          </p>
-        </div>
+            <p className="body-p">
+              Your appointment recognizes your demonstrated technical enthusiasm, creative drive, and commitment toward building a premier technological ecosystem at ITMBU. {isCoLead && <strong>As the Associate Coordinator of your department, you are also entrusted with co-directing team workflows, coordinating project roadmaps, and mentoring junior team members.</strong>}
+            </p>
+
+            {/* Key Roles & Responsibilities Section */}
+            <div className="responsibilities-box">
+              <div className="resp-heading">
+                <strong>Key Roles &amp; Responsibilities:</strong>
+              </div>
+              <ul className="resp-list">
+                {member.responsibilities && member.responsibilities.length > 0 ? (
+                  member.responsibilities.map((resp, idx) => (
+                    <li key={idx}>{resp}</li>
+                  ))
+                ) : (
+                  <>
+                    <li>Execute and support strategic departmental deliverables, technical workshops, and hackathons.</li>
+                    <li>Promote peer learning, open-source development, and technical skill advancement across campus.</li>
+                    <li>Represent {activeClub.shortName} ITMBU with high professional ethics and dedication.</li>
+                  </>
+                )}
+                <li>Collaborate cross-functionally and uphold the core mission of student innovation at ITM (sls) Baroda University.</li>
+              </ul>
+            </div>
+
+            <p className="body-p">
+              During your tenure, you will receive executive mentorship, opportunities to lead flagship technical initiatives, specialized learning tracks, and official institutional credentials for your leadership contributions.
+            </p>
+
+            <p className="body-closing">
+              We congratulate you on your appointment and eagerly look forward to building groundbreaking technical milestones together.
+            </p>
+          </div>
+        )}
 
         {/* Official Signatures Section (Organizer, Advisor, Faculty Mentor) */}
         {(() => {
@@ -244,7 +303,7 @@ export default function OfficialJoiningLetter({
 
           return (
             <div className={`signatures-container sig-count-${activeCount}`}>
-              
+
               {/* Signatory 1: Organizer / President */}
               {hasOrganizer && (
                 <div className="signature-column">

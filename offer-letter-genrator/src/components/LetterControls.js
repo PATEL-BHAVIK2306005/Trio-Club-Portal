@@ -189,6 +189,101 @@ export default function LetterControls({
         {activeTab === 'fields' && (
           <div className="fields-controls-container">
             
+            {/* SECTION 0: LETTER TYPE SELECTOR */}
+            <div className="controls-section-card">
+              <div className="section-card-header">
+                <div className="section-header-left">
+                  <span className="section-icon-badge"><Icons.FileText /></span>
+                  <div>
+                    <h4 className="section-card-title">Document Type</h4>
+                    <span className="section-card-desc">Switch between Official Joining Letter and Termination Notice</span>
+                  </div>
+                </div>
+                <span className={`letter-type-pill ${config.letterType === 'termination' ? 'is-termination' : 'is-joining'}`}>
+                  {config.letterType === 'termination' ? 'Termination Mode' : 'Joining Mode'}
+                </span>
+              </div>
+
+              <div className="letter-type-toggle-row" role="radiogroup" aria-label="Letter Type">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={(config.letterType || 'joining') === 'joining'}
+                  className={`letter-type-option ${(config.letterType || 'joining') === 'joining' ? 'active' : ''}`}
+                  onClick={() => onChangeConfig('letterType', 'joining')}
+                >
+                  <span className="letter-type-dot joining-dot" />
+                  <span>
+                    <strong>Joining / Offer Letter</strong>
+                    <small>Official appointment &amp; onboarding</small>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={config.letterType === 'termination'}
+                  className={`letter-type-option ${config.letterType === 'termination' ? 'active is-termination' : ''}`}
+                  onClick={() => onChangeConfig('letterType', 'termination')}
+                >
+                  <span className="letter-type-dot termination-dot" />
+                  <span>
+                    <strong>Termination Letter</strong>
+                    <small>Tenure conclusion &amp; exit notice</small>
+                  </span>
+                </button>
+              </div>
+
+              {config.letterType === 'termination' && (
+                <div className="termination-fields-box">
+                  <div className="fields-grid-3col">
+                    <div className="form-group-clean">
+                      <label className="clean-label">
+                        <span className="label-with-icon"><Icons.Calendar /> Effective Date</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={config.terminationDate || ''}
+                        onChange={(e) => onChangeConfig('terminationDate', e.target.value)}
+                        placeholder={config.issueDate || 'e.g. 19 December 2026'}
+                        className="clean-input"
+                      />
+                    </div>
+
+                    <div className="form-group-clean" style={{ gridColumn: 'span 2' }}>
+                      <label className="clean-label">
+                        <span className="label-with-icon"><Icons.Tag /> Termination Category / Reason</span>
+                      </label>
+                      <select
+                        value={config.terminationReason || 'Tenure Completion / Administrative Conclusion'}
+                        onChange={(e) => onChangeConfig('terminationReason', e.target.value)}
+                        className="clean-input"
+                      >
+                        <option value="Tenure Completion / Administrative Conclusion">Tenure Completion / Administrative Conclusion</option>
+                        <option value="Voluntary Resignation">Voluntary Resignation</option>
+                        <option value="Inactive Participation / Non-Fulfillment of Duties">Inactive Participation / Non-Fulfillment of Duties</option>
+                        <option value="Violation of Chapter Code of Conduct">Violation of Chapter Code of Conduct</option>
+                        <option value="Academic / Institutional Restructuring">Academic / Institutional Restructuring</option>
+                      </select>
+                    </div>
+
+                    <div className="form-group-clean full-width-col">
+                      <label className="clean-label">
+                        <span className="label-with-icon"><Icons.Edit /> Additional Remarks (Optional)</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={config.terminationRemarks || ''}
+                        onChange={(e) => onChangeConfig('terminationRemarks', e.target.value)}
+                        placeholder="Optional official note (e.g., handover status, appreciation, or disciplinary summary)"
+                        className="clean-input"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* SECTION 1: LIVE EDITABLE FIELDS */}
             <div className="controls-section-card">
               <div className="section-card-header">

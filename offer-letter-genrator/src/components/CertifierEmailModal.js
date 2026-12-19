@@ -27,7 +27,7 @@ export default function CertifierEmailModal({
   const [customGreetingNote, setCustomGreetingNote] = useState('');
   const [isSending, setIsSending] = useState(false);
   const [activeTab, setActiveTab] = useState('compose'); // 'compose' | 'settings' | 'logs'
-  const [letterType, setLetterType] = useState('joining'); // 'joining' | 'termination'
+  const [letterType, setLetterType] = useState(letterConfig.letterType || 'joining'); // 'joining' | 'termination'
   const [mobileSubTab, setMobileSubTab] = useState('editor'); // 'editor' | 'preview'
   const [copiedStatus, setCopiedStatus] = useState(false);
   const [copiedTextStatus, setCopiedTextStatus] = useState(false);
@@ -41,6 +41,7 @@ export default function CertifierEmailModal({
   useEffect(() => {
     if (isOpen && member) {
       setRecipientEmail(member.email || (member.name ? `${member.name.toLowerCase().replace(/[^a-z0-9]/g, '.')}@gmail.com` : ''));
+      setLetterType(letterConfig.letterType || 'joining');
     }
     try {
       const logs = JSON.parse(localStorage.getItem('offer_gen_email_logs') || '[]');
@@ -99,9 +100,9 @@ export default function CertifierEmailModal({
               </h2>
               <p style="margin: 0; font-size: 15px; color: #475569; line-height: 1.6;">
                 ${letterType === 'termination'
-                  ? `This is an official notice regarding the conclusion/termination of your tenure as <strong style="color: #0f172a;">${member.designation || member.roleType}</strong> in the <strong>${member.department || 'Core Team'}</strong> effective <strong>${issueDate}</strong>. We appreciate your contributions during <strong>${tenure}</strong>.`
-                  : `We are pleased to officially announce your appointment as <strong style="color: #0f172a;">${member.designation || member.roleType}</strong> in the <strong>${member.department || 'Core Team'}</strong> for <strong>${tenure}</strong>.`
-                }
+      ? `This is an official notice regarding the conclusion/termination of your tenure as <strong style="color: #0f172a;">${member.designation || member.roleType}</strong> in the <strong>${member.department || 'Core Team'}</strong> effective <strong>${issueDate}</strong>. We appreciate your contributions during <strong>${tenure}</strong>.`
+      : `We are pleased to officially announce your appointment as <strong style="color: #0f172a;">${member.designation || member.roleType}</strong> in the <strong>${member.department || 'Core Team'}</strong> for <strong>${tenure}</strong>.`
+    }
               </p>
             </td>
           </tr>

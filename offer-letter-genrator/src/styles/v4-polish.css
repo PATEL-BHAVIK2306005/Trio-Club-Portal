@@ -1,0 +1,118 @@
+/* ============================================================================
+ * THE CLUB QUERY — V4 GLOBAL UI POLISH OVERRIDES
+ * Ensures BrandingSettings, CertificateStudio, DirectorsHub, LetterControls,
+ * and legacy modals inherit V4 design tokens in both [data-theme="light"] and [data-theme="dark"].
+ * ============================================================================ */
+
+/* Smooth, consistent scrollbars */
+.donezo-theme-root ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.donezo-theme-root ::-webkit-scrollbar-thumb {
+  background: var(--color-border-strong);
+  border-radius: var(--radius-full);
+}
+.donezo-theme-root ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Unified cards across Branding, Certificates, Directors Hub, Modals */
+.donezo-theme-root .branding-card,
+.donezo-theme-root .signature-card,
+.donezo-theme-root .vault-card,
+.donezo-theme-root .cert-controls-panel,
+.donezo-theme-root .controls-section-card,
+.donezo-theme-root .sig-control-card,
+.donezo-theme-root .meta-spec-tile {
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: var(--radius-md) !important;
+  box-shadow: var(--shadow-sm) !important;
+  color: var(--color-text) !important;
+}
+
+.donezo-theme-root .controls-panel {
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: var(--radius-md) !important;
+  overflow: hidden;
+}
+
+.donezo-theme-root .controls-subtabs {
+  background: var(--color-surface-2) !important;
+  border-bottom: 1px solid var(--color-border) !important;
+  padding: 6px 12px !important;
+  gap: 8px !important;
+}
+
+.donezo-theme-root .control-tab-btn {
+  color: var(--color-text-muted) !important;
+  border-radius: var(--radius-sm) !important;
+  font-size: var(--text-sm) !important;
+}
+
+.donezo-theme-root .control-tab-btn.active {
+  background: var(--color-surface) !important;
+  color: var(--chapter-accent) !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+
+/* Form inputs across legacy components */
+.donezo-theme-root .clean-input,
+.donezo-theme-root .form-input-sm,
+.donezo-theme-root .branding-input,
+.donezo-theme-root .cert-input {
+  background: var(--color-surface) !important;
+  color: var(--color-text) !important;
+  border: 1px solid var(--color-border-strong) !important;
+  border-radius: var(--radius-sm) !important;
+  font-family: var(--font-sans) !important;
+  font-size: var(--text-sm) !important;
+}
+
+.donezo-theme-root .clean-input:focus,
+.donezo-theme-root .form-input-sm:focus,
+.donezo-theme-root .branding-input:focus,
+.donezo-theme-root .cert-input:focus {
+  outline: none !important;
+  border-color: var(--chapter-accent) !important;
+  box-shadow: var(--focus-ring) !important;
+}
+
+.donezo-theme-root .clean-label,
+.donezo-theme-root .tile-label,
+.donezo-theme-root .section-card-desc {
+  color: var(--color-text-muted) !important;
+  font-size: var(--text-xs) !important;
+}
+
+.donezo-theme-root .section-card-title,
+.donezo-theme-root .tile-value-text {
+  color: var(--color-text) !important;
+}
+
+/* Branding & Certificate Studio Layout Spacing */
+.donezo-theme-root .team-mgmt-layout,
+.donezo-theme-root .cert-studio-layout {
+  width: 100%;
+  max-width: 100%;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+/* Ensure SweetAlert2 & Modals never get clipped */
+.swal2-container {
+  z-index: 9999 !important;
+}
+
+/* Print safety */
+@media print {
+  .cq-topbar,
+  .cq-sidebar,
+  .cq-mobile-bottom-nav,
+  .cq-ls-sticky-bar,
+  .no-print {
+    display: none !important;
+  }
+}

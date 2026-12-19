@@ -73,7 +73,7 @@ const safeLocalStorageSet = (key, value) => {
       // Purge any temporary big blobs
       localStorage.removeItem('user_profile_avatar_raw');
       localStorage.removeItem('temp_image_cache');
-      
+
       // If saving user session, strip oversized avatar string to avoid exceeding quota
       if (key === 'offer_gen_user') {
         const parsed = JSON.parse(value);
@@ -127,7 +127,7 @@ function App() {
           parsed.avatar = newAvatarUrl;
           safeLocalStorageSet('offer_gen_user', JSON.stringify(parsed));
         }
-      } catch (err) {}
+      } catch (err) { }
       return updated;
     });
   };
@@ -197,7 +197,7 @@ function App() {
         }
         return merged;
       }
-    } catch (e) {}
+    } catch (e) { }
     return { AWS_SBG: true, TECHNO_LAB: true, GDGOC: true };
   });
 
@@ -241,7 +241,7 @@ function App() {
             id: m.id || m._id || `member-${Math.random().toString(36).substr(2, 9)}`
           }));
         }
-      } catch (e) {}
+      } catch (e) { }
     }
     return INITIAL_TEAM_DATA;
   });
@@ -275,6 +275,10 @@ function App() {
     const club = CLUB_CONFIGS.AWS_SBG;
     return {
       issueDate: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+      letterType: 'joining',
+      terminationDate: '',
+      terminationReason: 'Tenure Completion / Administrative Conclusion',
+      terminationRemarks: '',
       tenure: 'Academic Year 2026 – 2027',
       letterRefId: '',
       contactEmail: club.email,
@@ -295,6 +299,10 @@ function App() {
     const club = CLUB_CONFIGS.TECHNO_LAB;
     return {
       issueDate: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+      letterType: 'joining',
+      terminationDate: '',
+      terminationReason: 'Tenure Completion / Administrative Conclusion',
+      terminationRemarks: '',
       tenure: 'Academic Year 2026 – 2027',
       letterRefId: '',
       contactEmail: club.email,
@@ -315,6 +323,10 @@ function App() {
     const club = CLUB_CONFIGS.GDGOC || { email: 'gdgoc.itmbu@gmail.com', subtitle: 'Google Developer Groups on Campus • ITM (sls) Baroda University Chapter' };
     return {
       issueDate: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+      letterType: 'joining',
+      terminationDate: '',
+      terminationReason: 'Tenure Completion / Administrative Conclusion',
+      terminationRemarks: '',
       tenure: 'Academic Year 2026 – 2027',
       letterRefId: '',
       contactEmail: club.email,
@@ -424,7 +436,7 @@ function App() {
   // Smart Merge Helper: Preserves local additions and merges with cloud data
   const mergeMembers = useCallback((cloudMembers, currentMembers) => {
     if (!Array.isArray(cloudMembers) || cloudMembers.length === 0) return currentMembers || INITIAL_TEAM_DATA;
-    
+
     // Check if currentMembers is corrupted with duplicate names (e.g. all Smit)
     const validCurrent = (currentMembers || []).filter(Boolean);
     const uniqueNames = new Set(validCurrent.map(m => (m?.name || '').trim()).filter(Boolean));
@@ -534,7 +546,7 @@ function App() {
           mentorSignatureImage: awsMentorSig,
           config: { ...awsLetterConfig, departments: nextDepts }
         });
-      } catch (e) {}
+      } catch (e) { }
     } else if (orgKey === 'TECHNO_LAB') {
       nextDepts = [...technoDepartments, deptName];
       setTechnoDepartments(nextDepts);
@@ -548,7 +560,7 @@ function App() {
           mentorSignatureImage: technoMentorSig,
           config: { ...technoLetterConfig, departments: nextDepts }
         });
-      } catch (e) {}
+      } catch (e) { }
     } else {
       nextDepts = [...gdgocDepartments, deptName];
       setGdgocDepartments(nextDepts);
@@ -562,7 +574,7 @@ function App() {
           mentorSignatureImage: gdgocMentorSig,
           config: { ...gdgocLetterConfig, departments: nextDepts }
         });
-      } catch (e) {}
+      } catch (e) { }
     }
   };
 
@@ -582,7 +594,7 @@ function App() {
           mentorSignatureImage: awsMentorSig,
           config: { ...awsLetterConfig, departments: nextDepts }
         });
-      } catch (e) {}
+      } catch (e) { }
     } else if (orgKey === 'TECHNO_LAB') {
       nextDepts = technoDepartments.filter(d => d !== deptName);
       setTechnoDepartments(nextDepts);
@@ -596,7 +608,7 @@ function App() {
           mentorSignatureImage: technoMentorSig,
           config: { ...technoLetterConfig, departments: nextDepts }
         });
-      } catch (e) {}
+      } catch (e) { }
     } else {
       nextDepts = gdgocDepartments.filter(d => d !== deptName);
       setGdgocDepartments(nextDepts);
@@ -610,7 +622,7 @@ function App() {
           mentorSignatureImage: gdgocMentorSig,
           config: { ...gdgocLetterConfig, departments: nextDepts }
         });
-      } catch (e) {}
+      } catch (e) { }
     }
 
     // Reassign affected members in local state
@@ -639,7 +651,7 @@ function App() {
       // Realtime Cloud SMTP Fetch
       try {
         await fetchMasterSmtpConfigFromSupabase();
-      } catch (e) {}
+      } catch (e) { }
 
       // 1. Try Supabase Cloud primary
       try {
@@ -669,7 +681,7 @@ function App() {
               setLastSyncTime(new Date());
               loadedFromSupabase = true;
             }
-          } catch (seedErr) {}
+          } catch (seedErr) { }
         }
 
         const supaBranding = await fetchSupabaseBranding();
@@ -695,7 +707,7 @@ function App() {
             setDbProvider('MongoDB Compass');
             setLastSyncTime(new Date());
           }
-        } catch (mongoErr) {}
+        } catch (mongoErr) { }
 
         try {
           const bRes = await fetch(`${API_BASE_URL}/branding`);
@@ -703,7 +715,7 @@ function App() {
           if (bData.success && Array.isArray(bData.data)) {
             applyBrandingList(bData.data);
           }
-        } catch (bErr) {}
+        } catch (bErr) { }
       }
     };
 
@@ -758,7 +770,7 @@ function App() {
         if (updatedBranding && updatedBranding.length > 0) {
           applyBrandingList(updatedBranding);
         }
-      } catch (e) {}
+      } catch (e) { }
     });
 
     // SMTP Realtime Channel
@@ -777,7 +789,7 @@ function App() {
           setDbConnected(true);
           setLastSyncTime(new Date());
         }
-      } catch (e) {}
+      } catch (e) { }
     }, 15000);
 
     return () => {
@@ -838,7 +850,7 @@ function App() {
     setCurrentUser(null);
     try {
       localStorage.removeItem('offer_gen_user');
-    } catch (e) {}
+    } catch (e) { }
   };
 
   const handleSwitchOrg = (newOrg) => {
@@ -884,14 +896,14 @@ function App() {
           config: { ...awsLetterConfig, departments: awsDepartments }
         };
 
-        try { await saveSupabaseBranding('AWS_SBG', awsPayload); } catch (e) {}
+        try { await saveSupabaseBranding('AWS_SBG', awsPayload); } catch (e) { }
         try {
           await fetch(`${API_BASE_URL}/branding/AWS_SBG`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(awsPayload)
           });
-        } catch (e) {}
+        } catch (e) { }
 
         if (itmbuLogo) localStorage.setItem('itmbu_crest_logo', itmbuLogo);
         if (awsClubLogo) localStorage.setItem('aws_sbg_logo', awsClubLogo);
@@ -911,14 +923,14 @@ function App() {
           config: { ...technoLetterConfig, departments: technoDepartments }
         };
 
-        try { await saveSupabaseBranding('TECHNO_LAB', technoPayload); } catch (e) {}
+        try { await saveSupabaseBranding('TECHNO_LAB', technoPayload); } catch (e) { }
         try {
           await fetch(`${API_BASE_URL}/branding/TECHNO_LAB`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(technoPayload)
           });
-        } catch (e) {}
+        } catch (e) { }
 
         if (itmbuLogo) localStorage.setItem('itmbu_crest_logo', itmbuLogo);
         if (technoClubLogo) localStorage.setItem('techno_lab_logo', technoClubLogo);
@@ -938,14 +950,14 @@ function App() {
           config: { ...gdgocLetterConfig, departments: gdgocDepartments }
         };
 
-        try { await saveSupabaseBranding('GDGOC', gdgocPayload); } catch (e) {}
+        try { await saveSupabaseBranding('GDGOC', gdgocPayload); } catch (e) { }
         try {
           await fetch(`${API_BASE_URL}/branding/GDGOC`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(gdgocPayload)
           });
-        } catch (e) {}
+        } catch (e) { }
 
         if (itmbuLogo) localStorage.setItem('itmbu_crest_logo', itmbuLogo);
         if (gdgocClubLogo) localStorage.setItem('gdgoc_club_logo', gdgocClubLogo);
@@ -1002,7 +1014,7 @@ function App() {
         if (supaBranding && supaBranding.length > 0) {
           applyBrandingList(supaBranding);
         }
-      } catch (supaErr) {}
+      } catch (supaErr) { }
 
       if (!silent) {
         Swal.fire({
@@ -1031,12 +1043,12 @@ function App() {
       department: newMember.department || (activeClub.departments?.[0] || 'Technical Team')
     };
     const tempId = `custom-${Date.now()}`;
-    const localMember = { 
-      ...memberWithOrg, 
-      _id: memberWithOrg._id || tempId, 
-      id: memberWithOrg.id || tempId 
+    const localMember = {
+      ...memberWithOrg,
+      _id: memberWithOrg._id || tempId,
+      id: memberWithOrg.id || tempId
     };
-    
+
     // 1. Instant local persistence & UI update (0ms delay)
     setMembers(prev => {
       const updated = [localMember, ...prev.filter(m => !isSameMember(m, localMember))];
@@ -1161,7 +1173,7 @@ function App() {
 
     try {
       await deleteSupabaseMember(memberId, memberToDelete?.name, memberToDelete?.organization || activeOrg);
-    } catch (e) {}
+    } catch (e) { }
 
     setLastSyncTime(new Date());
     Swal.fire({
@@ -1203,7 +1215,7 @@ function App() {
 
     try {
       await bulkDeleteSupabaseMembers(memberIds);
-    } catch (e) {}
+    } catch (e) { }
 
     setLastSyncTime(new Date());
     Swal.fire({
@@ -1404,8 +1416,9 @@ function App() {
       return;
     }
 
-    const safeName = (memberName || 'Joining_Letter').replace(/[^a-zA-Z0-9_-]/g, '_');
-    const filename = `${safeName}_Offer_Letter.pdf`;
+    const isTermination = activeLetterConfig?.letterType === 'termination';
+    const safeName = (memberName || (isTermination ? 'Termination_Letter' : 'Joining_Letter')).replace(/[^a-zA-Z0-9_-]/g, '_');
+    const filename = `${safeName}_${isTermination ? 'Termination_Letter' : 'Offer_Letter'}.pdf`;
 
     const opt = {
       margin: [0, 0, 0, 0],
@@ -1555,18 +1568,18 @@ function App() {
   const rolePerspectiveBadge = isAdmin
     ? { title: 'Master Administrator', icon: <Crown size={11} color="#ffffff" />, color: '#f59e0b', tag: 'UNIVERSAL ADMIN' }
     : isCoLeads
-    ? { title: 'Co-Lead Organizer', icon: <Shield size={11} color="#ffffff" />, color: '#8b5cf6', tag: 'CO-LEADS COMMAND' }
-    : isDocProvider
-    ? { title: 'Document Provider & Legal Desk', icon: <Award size={11} color="#ffffff" />, color: '#10b981', tag: 'LEGAL & DOC AUTHORITY' }
-    : isDeveloper
-    ? { title: 'Developer & Feature Engineering', icon: <Cpu size={11} color="#ffffff" />, color: '#06b6d4', tag: 'DEV & TECH LAB' }
-    : isTreasurerRole
-    ? { title: 'Treasurer & Finance Command', icon: <DollarSign size={11} color="#ffffff" />, color: '#d97706', tag: 'FINANCE & SWAGS' }
-    : isFacultyAdvisor
-    ? { title: 'Faculty Advisor & Mentor', icon: <Award size={11} color="#ffffff" />, color: '#059669', tag: 'ACADEMIC & ADVISORY' }
-    : isMediaCreative
-    ? { title: 'Creative & Media Director', icon: <Globe size={11} color="#ffffff" />, color: '#e11d48', tag: 'CREATIVE & MEDIA' }
-    : { title: 'Core Team Member', icon: <Users size={11} color="#ffffff" />, color: '#38bdf8', tag: 'CORE MEMBER' };
+      ? { title: 'Co-Lead Organizer', icon: <Shield size={11} color="#ffffff" />, color: '#8b5cf6', tag: 'CO-LEADS COMMAND' }
+      : isDocProvider
+        ? { title: 'Document Provider & Legal Desk', icon: <Award size={11} color="#ffffff" />, color: '#10b981', tag: 'LEGAL & DOC AUTHORITY' }
+        : isDeveloper
+          ? { title: 'Developer & Feature Engineering', icon: <Cpu size={11} color="#ffffff" />, color: '#06b6d4', tag: 'DEV & TECH LAB' }
+          : isTreasurerRole
+            ? { title: 'Treasurer & Finance Command', icon: <DollarSign size={11} color="#ffffff" />, color: '#d97706', tag: 'FINANCE & SWAGS' }
+            : isFacultyAdvisor
+              ? { title: 'Faculty Advisor & Mentor', icon: <Award size={11} color="#ffffff" />, color: '#059669', tag: 'ACADEMIC & ADVISORY' }
+              : isMediaCreative
+                ? { title: 'Creative & Media Director', icon: <Globe size={11} color="#ffffff" />, color: '#e11d48', tag: 'CREATIVE & MEDIA' }
+                : { title: 'Core Team Member', icon: <Users size={11} color="#ffffff" />, color: '#38bdf8', tag: 'CORE MEMBER' };
 
   const availableChaptersList = Object.keys(CLUB_CONFIGS).filter(key => visibleChapters[key] !== false);
   const activeOrgMembersCount = members.filter(m => (m.organization || 'AWS_SBG') === activeOrg).length;
@@ -1755,161 +1768,161 @@ function App() {
               />
             )}
 
-      {/* VIEW 2: CERTIFICATE AUTHORITY & EVENT CREDENTIAL STUDIO */}
-      {currentView === 'certificate_studio' && (
-        <main className="cert-studio-layout no-print">
-          <Suspense fallback={<div style={{ padding: 24 }}>Loading Certificate Studio...</div>}>
-            <CertificateStudio
-              certificates={certificates}
-              setCertificates={setCertificates}
-              activeOrg={activeOrg}
-              currentUser={currentUser}
-              itmbuLogo={itmbuLogo}
-              clubLogo={activeClubLogo}
-              onOpenPublicVerification={(certId) => {
-                setPublicVerifyId(certId);
-                if (typeof window !== 'undefined') {
-                  window.history.pushState(null, '', `?verify=${encodeURIComponent(certId)}`);
-                }
-              }}
-            />
-          </Suspense>
-        </main>
-      )}
+            {/* VIEW 2: CERTIFICATE AUTHORITY & EVENT CREDENTIAL STUDIO */}
+            {currentView === 'certificate_studio' && (
+              <main className="cert-studio-layout no-print">
+                <Suspense fallback={<div style={{ padding: 24 }}>Loading Certificate Studio...</div>}>
+                  <CertificateStudio
+                    certificates={certificates}
+                    setCertificates={setCertificates}
+                    activeOrg={activeOrg}
+                    currentUser={currentUser}
+                    itmbuLogo={itmbuLogo}
+                    clubLogo={activeClubLogo}
+                    onOpenPublicVerification={(certId) => {
+                      setPublicVerifyId(certId);
+                      if (typeof window !== 'undefined') {
+                        window.history.pushState(null, '', `?verify=${encodeURIComponent(certId)}`);
+                      }
+                    }}
+                  />
+                </Suspense>
+              </main>
+            )}
 
-      {/* VIEW: MY SPACE */}
-      {currentView === 'my_space' && (
-        <MySpaceView
-          currentUser={currentUser}
-          members={members}
-          certificates={certificates}
-          activeOrg={activeOrg}
-          onOpenMyLetter={(m) => {
-            if (m) setSelectedMember(m);
-            setCurrentView('letter_studio');
-          }}
-          onOpenCertificates={() => setCurrentView('certificate_studio')}
-          onOpenQueries={() => setIsQueryModalOpen(true)}
-        />
-      )}
+            {/* VIEW: MY SPACE */}
+            {currentView === 'my_space' && (
+              <MySpaceView
+                currentUser={currentUser}
+                members={members}
+                certificates={certificates}
+                activeOrg={activeOrg}
+                onOpenMyLetter={(m) => {
+                  if (m) setSelectedMember(m);
+                  setCurrentView('letter_studio');
+                }}
+                onOpenCertificates={() => setCurrentView('certificate_studio')}
+                onOpenQueries={() => setIsQueryModalOpen(true)}
+              />
+            )}
 
-      {/* VIEW 3: TEAM MANAGEMENT SUITE */}
-      {currentView === 'team_management' && (
-        <main className="team-mgmt-layout no-print">
-          <TeamManagement
-            members={members}
-            activeOrg={activeOrg}
-            departments={activeDepartments}
-            currentUser={currentUser}
-            onAddDepartment={handleAddDepartment}
-            onDeleteDepartment={handleDeleteDepartment}
-            onSelectMemberForLetter={handleSelectMemberForLetter}
-            onOpenAddMemberModal={() => setIsAddModalOpen(true)}
-            onOpenBulkAddModal={() => setIsBulkAddModalOpen(true)}
-            onOpenEditMemberModal={(member) => {
-              setEditingMember(member);
-              setIsEditModalOpen(true);
-            }}
-            onOpenPromoteModal={(member) => {
-              setPromotingMember(member);
-              setIsPromoteModalOpen(true);
-            }}
-            onDeleteMember={handleDeleteMember}
-            onBulkDeleteMembers={handleBulkDeleteMembers}
-            onOpenBatchModal={() => setIsBatchModalOpen(true)}
-            onResetDatabase={handleResetDatabase}
-            onSyncDatabase={handleSyncDatabase}
-            dbConnected={dbConnected}
-            dbProvider={dbProvider}
-            isSavingToDb={isSavingToDb}
-            lastSyncTime={lastSyncTime}
-          />
-        </main>
-      )}
+            {/* VIEW 3: TEAM MANAGEMENT SUITE */}
+            {currentView === 'team_management' && (
+              <main className="team-mgmt-layout no-print">
+                <TeamManagement
+                  members={members}
+                  activeOrg={activeOrg}
+                  departments={activeDepartments}
+                  currentUser={currentUser}
+                  onAddDepartment={handleAddDepartment}
+                  onDeleteDepartment={handleDeleteDepartment}
+                  onSelectMemberForLetter={handleSelectMemberForLetter}
+                  onOpenAddMemberModal={() => setIsAddModalOpen(true)}
+                  onOpenBulkAddModal={() => setIsBulkAddModalOpen(true)}
+                  onOpenEditMemberModal={(member) => {
+                    setEditingMember(member);
+                    setIsEditModalOpen(true);
+                  }}
+                  onOpenPromoteModal={(member) => {
+                    setPromotingMember(member);
+                    setIsPromoteModalOpen(true);
+                  }}
+                  onDeleteMember={handleDeleteMember}
+                  onBulkDeleteMembers={handleBulkDeleteMembers}
+                  onOpenBatchModal={() => setIsBatchModalOpen(true)}
+                  onResetDatabase={handleResetDatabase}
+                  onSyncDatabase={handleSyncDatabase}
+                  dbConnected={dbConnected}
+                  dbProvider={dbProvider}
+                  isSavingToDb={isSavingToDb}
+                  lastSyncTime={lastSyncTime}
+                />
+              </main>
+            )}
 
-      {/* VIEW 3: BRANDING & DIGITAL SIGNATURE VAULT */}
-      {currentView === 'branding' && (
-        <main className="team-mgmt-layout no-print">
-          <BrandingSettings
-            currentUser={currentUser}
-            activeOrg={activeOrg}
-            itmbuLogo={itmbuLogo}
-            onUploadItmbuLogo={setItmbuLogo}
-            // AWS props
-            awsClubLogo={awsClubLogo}
-            onUploadAwsClubLogo={setAwsClubLogo}
-            awsOrganizerSig={awsOrganizerSig}
-            onUploadAwsOrganizerSig={setAwsOrganizerSig}
-            awsAdvisorSig={awsAdvisorSig}
-            onUploadAwsAdvisorSig={setAwsAdvisorSig}
-            awsMentorSig={awsMentorSig}
-            onUploadAwsMentorSig={setAwsMentorSig}
-            awsConfig={awsLetterConfig}
-            onChangeAwsConfig={setAwsLetterConfig}
-            // Techno Lab props
-            technoClubLogo={technoClubLogo}
-            onUploadTechnoClubLogo={setTechnoClubLogo}
-            technoOrganizerSig={technoOrganizerSig}
-            onUploadTechnoOrganizerSig={setTechnoOrganizerSig}
-            technoAdvisorSig={technoAdvisorSig}
-            onUploadTechnoAdvisorSig={setTechnoAdvisorSig}
-            technoMentorSig={technoMentorSig}
-            onUploadTechnoMentorSig={setTechnoMentorSig}
-            technoConfig={technoLetterConfig}
-            onChangeTechnoConfig={setTechnoLetterConfig}
-            // GDGoC props
-            gdgocClubLogo={gdgocClubLogo}
-            onUploadGdgocClubLogo={setGdgocClubLogo}
-            gdgocOrganizerSig={gdgocOrganizerSig}
-            onUploadGdgocOrganizerSig={setGdgocOrganizerSig}
-            gdgocAdvisorSig={gdgocAdvisorSig}
-            onUploadGdgocAdvisorSig={setGdgocAdvisorSig}
-            gdgocMentorSig={gdgocMentorSig}
-            onUploadGdgocMentorSig={setGdgocMentorSig}
-            gdgocConfig={gdgocLetterConfig}
-            onChangeGdgocConfig={setGdgocLetterConfig}
-            // DB Save handler
-            onSaveToDatabase={handleSaveBrandingToDatabase}
-            isSavingToDb={isSavingToDb}
-            dbSaveStatus={dbSaveStatus}
-          />
-        </main>
-      )}
+            {/* VIEW 3: BRANDING & DIGITAL SIGNATURE VAULT */}
+            {currentView === 'branding' && (
+              <main className="team-mgmt-layout no-print">
+                <BrandingSettings
+                  currentUser={currentUser}
+                  activeOrg={activeOrg}
+                  itmbuLogo={itmbuLogo}
+                  onUploadItmbuLogo={setItmbuLogo}
+                  // AWS props
+                  awsClubLogo={awsClubLogo}
+                  onUploadAwsClubLogo={setAwsClubLogo}
+                  awsOrganizerSig={awsOrganizerSig}
+                  onUploadAwsOrganizerSig={setAwsOrganizerSig}
+                  awsAdvisorSig={awsAdvisorSig}
+                  onUploadAwsAdvisorSig={setAwsAdvisorSig}
+                  awsMentorSig={awsMentorSig}
+                  onUploadAwsMentorSig={setAwsMentorSig}
+                  awsConfig={awsLetterConfig}
+                  onChangeAwsConfig={setAwsLetterConfig}
+                  // Techno Lab props
+                  technoClubLogo={technoClubLogo}
+                  onUploadTechnoClubLogo={setTechnoClubLogo}
+                  technoOrganizerSig={technoOrganizerSig}
+                  onUploadTechnoOrganizerSig={setTechnoOrganizerSig}
+                  technoAdvisorSig={technoAdvisorSig}
+                  onUploadTechnoAdvisorSig={setTechnoAdvisorSig}
+                  technoMentorSig={technoMentorSig}
+                  onUploadTechnoMentorSig={setTechnoMentorSig}
+                  technoConfig={technoLetterConfig}
+                  onChangeTechnoConfig={setTechnoLetterConfig}
+                  // GDGoC props
+                  gdgocClubLogo={gdgocClubLogo}
+                  onUploadGdgocClubLogo={setGdgocClubLogo}
+                  gdgocOrganizerSig={gdgocOrganizerSig}
+                  onUploadGdgocOrganizerSig={setGdgocOrganizerSig}
+                  gdgocAdvisorSig={gdgocAdvisorSig}
+                  onUploadGdgocAdvisorSig={setGdgocAdvisorSig}
+                  gdgocMentorSig={gdgocMentorSig}
+                  onUploadGdgocMentorSig={setGdgocMentorSig}
+                  gdgocConfig={gdgocLetterConfig}
+                  onChangeGdgocConfig={setGdgocLetterConfig}
+                  // DB Save handler
+                  onSaveToDatabase={handleSaveBrandingToDatabase}
+                  isSavingToDb={isSavingToDb}
+                  dbSaveStatus={dbSaveStatus}
+                />
+              </main>
+            )}
 
-      {/* VIEW 4: TREASURER & FINANCE HEAD ENGINE (SWAGS, BUDGETS, INFLOWS, HARDWARE) */}
-      {currentView === 'finance_hub' && (
-        <main className="team-mgmt-layout no-print" style={{ padding: 0 }}>
-          <Suspense fallback={<div style={{ padding: 24 }}>Loading Finance Hub...</div>}>
-            <TreasurerFinanceHub
-              activeOrg={activeOrg}
-              currentUser={currentUser}
-              itmbuLogo={itmbuLogo}
-              clubLogo={activeClubLogo}
-              clubConfig={activeClub}
-              members={members}
-              departments={activeDepartments}
-              isInlineView={true}
-              appTheme={appTheme}
-              onToggleTheme={toggleAppTheme}
-              onClose={() => setCurrentView('dashboard')}
-            />
-          </Suspense>
-        </main>
-      )}
+            {/* VIEW 4: TREASURER & FINANCE HEAD ENGINE (SWAGS, BUDGETS, INFLOWS, HARDWARE) */}
+            {currentView === 'finance_hub' && (
+              <main className="team-mgmt-layout no-print" style={{ padding: 0 }}>
+                <Suspense fallback={<div style={{ padding: 24 }}>Loading Finance Hub...</div>}>
+                  <TreasurerFinanceHub
+                    activeOrg={activeOrg}
+                    currentUser={currentUser}
+                    itmbuLogo={itmbuLogo}
+                    clubLogo={activeClubLogo}
+                    clubConfig={activeClub}
+                    members={members}
+                    departments={activeDepartments}
+                    isInlineView={true}
+                    appTheme={appTheme}
+                    onToggleTheme={toggleAppTheme}
+                    onClose={() => setCurrentView('dashboard')}
+                  />
+                </Suspense>
+              </main>
+            )}
 
-      {/* VIEW 5: DIRECTORS & DEPARTMENTAL LEADS OPERATIONS SUITE */}
-      {currentView === 'directors_hub' && (
-        <main className="team-mgmt-layout no-print" style={{ padding: 0 }}>
-          <Suspense fallback={<div style={{ padding: 24 }}>Loading Directors Hub...</div>}>
-            <DirectorsLeadsHub
-              activeOrg={activeOrg}
-              currentUser={currentUser}
-              isInlineView={true}
-              onClose={() => setCurrentView('dashboard')}
-            />
-          </Suspense>
-        </main>
-      )}
+            {/* VIEW 5: DIRECTORS & DEPARTMENTAL LEADS OPERATIONS SUITE */}
+            {currentView === 'directors_hub' && (
+              <main className="team-mgmt-layout no-print" style={{ padding: 0 }}>
+                <Suspense fallback={<div style={{ padding: 24 }}>Loading Directors Hub...</div>}>
+                  <DirectorsLeadsHub
+                    activeOrg={activeOrg}
+                    currentUser={currentUser}
+                    isInlineView={true}
+                    onClose={() => setCurrentView('dashboard')}
+                  />
+                </Suspense>
+              </main>
+            )}
 
           </div>
         </div>
@@ -1917,7 +1930,7 @@ function App() {
 
       {/* MOBILE FLOATING BOTTOM DOCK NAVIGATION (320px - 768px) */}
       <nav className="donezo-mobile-bottom-nav no-print" aria-label="Mobile Navigation Dock">
-        <button 
+        <button
           type="button"
           className={`mobile-bottom-nav-item ${currentView === 'dashboard' ? 'active' : ''}`}
           onClick={() => { setCurrentView('dashboard'); setIsMobileDrawerOpen(false); }}
@@ -1925,7 +1938,7 @@ function App() {
           <LayoutDashboard size={19} />
           <span>Home</span>
         </button>
-        <button 
+        <button
           type="button"
           className={`mobile-bottom-nav-item ${currentView === 'letter_studio' ? 'active' : ''}`}
           onClick={() => { setCurrentView('letter_studio'); setLetterStudioMobileTab('letter'); setIsMobileDrawerOpen(false); }}
@@ -1933,7 +1946,7 @@ function App() {
           <FileText size={19} />
           <span>Letter</span>
         </button>
-        <button 
+        <button
           type="button"
           className={`mobile-bottom-nav-item ${currentView === 'certificate_studio' ? 'active' : ''}`}
           onClick={() => { setCurrentView('certificate_studio'); setIsMobileDrawerOpen(false); }}
@@ -1941,7 +1954,7 @@ function App() {
           <Award size={19} />
           <span>Certs</span>
         </button>
-        <button 
+        <button
           type="button"
           className={`mobile-bottom-nav-item ${currentView === 'team_management' ? 'active' : ''}`}
           onClick={() => { setCurrentView('team_management'); setIsMobileDrawerOpen(false); }}
@@ -1949,7 +1962,7 @@ function App() {
           <Users size={19} />
           <span>Team</span>
         </button>
-        <button 
+        <button
           type="button"
           className={`mobile-bottom-nav-item ${isMobileDrawerOpen ? 'active' : ''}`}
           onClick={() => setIsMobileDrawerOpen(prev => !prev)}

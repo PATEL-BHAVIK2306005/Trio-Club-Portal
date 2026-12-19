@@ -84,6 +84,7 @@ CREATE TABLE IF NOT EXISTS public.chapters (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+
 CREATE TABLE IF NOT EXISTS public.profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   email TEXT UNIQUE NOT NULL,
@@ -101,6 +102,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
 
 -- Auto-create profile as 'member' / 'pending' on Supabase Auth signup
 CREATE OR REPLACE FUNCTION public.handle_new_auth_user()
@@ -177,6 +179,13 @@ CREATE TABLE IF NOT EXISTS public.members (
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+
+-- Ensure columns exist if an older public.members table was already present
+ALTER TABLE public.members ADD COLUMN IF NOT EXISTS profile_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL;
+ALTER TABLE public.members ADD COLUMN IF NOT EXISTS chapter_code public.chapter_code NOT NULL DEFAULT 'AWS_SBG';
+ALTER TABLE public.members ADD COLUMN IF NOT EXISTS exit_reason TEXT;
+ALTER TABLE public.members ADD COLUMN IF NOT EXISTS exit_effective_date DATE;
 
 CREATE TABLE IF NOT EXISTS public.official_letters (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -282,6 +291,7 @@ CREATE TABLE IF NOT EXISTS public.budgets (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+
 CREATE TABLE IF NOT EXISTS public.vouchers (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   chapter_code public.chapter_code NOT NULL,
@@ -338,7 +348,8 @@ CREATE TABLE IF NOT EXISTS public.swag_movements (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE OR REPLACE VIEW public.swag_stock AS
+CREATE OR REPLACE VIEW public.swag_stock
+WITH (security_invoker = true) AS
 SELECT
   si.id AS swag_item_id,
   si.chapter_code,
@@ -437,6 +448,7 @@ CREATE TABLE IF NOT EXISTS public.tickets (
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
+
 
 CREATE TABLE IF NOT EXISTS public.ticket_messages (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
