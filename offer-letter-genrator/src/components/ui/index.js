@@ -315,3 +315,146 @@ export function FormField({ label, error, id, ...inputProps }) {
     </div>
   );
 }
+
+/* ============================================================================
+ * ConfirmDialog (with optional typed confirmation for destructive actions)
+ * ============================================================================ */
+export function ConfirmDialog({
+  isOpen,
+  onClose,
+  onConfirm,
+  title = 'Confirm Action',
+  description = '',
+  confirmLabel = 'Confirm',
+  confirmPhrase = '',
+  danger = false
+}) {
+  const [typed, setTyped] = useState('');
+
+  useEffect(() => {
+    if (isOpen) setTyped('');
+  }, [isOpen]);
+
+  const canConfirm = !confirmPhrase || typed.trim() === confirmPhrase;
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title={title}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)' }}>
+        {description && (
+          <p style={{ margin: 0, fontSize: 'var(--text-sm)', color: 'var(--color-text-muted)' }}>
+            {description}
+          </p>
+        )}
+        {confirmPhrase && (
+          <FormField
+            id="confirm-phrase-input"
+            label={`Type "${confirmPhrase}" to confirm`}
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            placeholder={confirmPhrase}
+          />
+        )}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+          <Button variant="secondary" size="md" onClick={onClose}>Cancel</Button>
+          <Button
+            variant={danger ? 'danger' : 'primary'}
+            size="md"
+            disabled={!canConfirm}
+            onClick={() => {
+              onConfirm();
+              onClose();
+            }}
+          >
+            {confirmLabel}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/* ============================================================================
+ * DropdownMenu
+ * ============================================================================ */
+export function DropdownMenu({ trigger, items = [], align = 'right' }) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+
+  useEffect(() => {
+    const onOutside = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false);
+    };
+    const onEsc = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onOutside);
+    window.addEventListener('keydown', onEsc);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      window.removeEventListener('keydown', onEsc);
+    };
+  }, []);
+
+  return (
+    <div ref={wrapRef} style={{ position: 'relative', display: 'inline-flex' }}>
+      <span onClick={() => setOpen(o => !o)}>{trigger}</span>
+      {open && (
+        <div
+          role="menu"
+          style={{
+            position: 'absolute',
+            top: 'calc(100% + 6px)',
+            [align]: 0,
+            minWidth: 190,
+            background: 'var(--color-surface)',
+            border: '1px solid var(--color-border-strong)',
+            borderRadius: 'var(--radius-md)',
+            boxShadow: 'var(--shadow-lg)',
+            padding: 4,
+            zIndex: 'var(--z-dropdown)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 2
+          }}
+        >
+          {items.map((item, idx) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id || idx}
+                type="button"
+                role="menuitem"
+                disabled={item.disabled}
+                title={item.tooltip}
+                onClick={() => {
+                  setOpen(false);
+                  item.onClick && item.onClick();
+                }}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '8px 10px',
+                  border: 'none',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'transparent',
+                  color: item.danger ? 'var(--color-danger)' : 'var(--color-text)',
+                  fontFamily: 'var(--font-sans)',
+                  fontSize: 'var(--text-sm)',
+                  fontWeight: 500,
+                  cursor: item.disabled ? 'not-allowed' : 'pointer',
+                  opacity: item.disabled ? 0.45 : 1,
+                  textAlign: 'left'
+                }}
+              >
+                {Icon && <Icon size={15} />}
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
