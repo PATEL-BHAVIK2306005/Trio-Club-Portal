@@ -165,11 +165,37 @@ const MAMMOTH_STYLE_MAP = [
   "p[style-name='Heading 2'] => h2:fresh",
   "p[style-name='Heading 3'] => h3:fresh",
   "p[style-name='Heading 4'] => h4:fresh",
+  "p[style-name='Heading 5'] => h5:fresh",
+  "p[style-name='Heading 6'] => h6:fresh",
   "p[style-name='Quote'] => blockquote:fresh",
   "p[style-name='Intense Quote'] => blockquote:fresh",
+  "p[style-name='Code'] => pre:fresh",
+  "p[style-name='AlignCenter'] => p.cq-align-center:fresh",
+  "p[style-name='AlignRight'] => p.cq-align-right:fresh",
+  "p[style-name='AlignJustify'] => p.cq-align-justify:fresh",
   "r[style-name='Strong'] => strong",
-  "r[style-name='Emphasis'] => em"
+  "r[style-name='Emphasis'] => em",
+  "u => u",
+  "strike => s"
 ];
+
+function preserveDocxParagraphAlignment(document) {
+  if (!document || !Array.isArray(document.children)) return document;
+  const mapEl = (el) => {
+    if (!el || typeof el !== 'object') return el;
+    const next = { ...el };
+    if (next.type === 'paragraph' && next.alignment && !next.styleName) {
+      if (next.alignment === 'center') next.styleName = 'AlignCenter';
+      else if (next.alignment === 'right') next.styleName = 'AlignRight';
+      else if (next.alignment === 'both' || next.alignment === 'justify') next.styleName = 'AlignJustify';
+    }
+    if (Array.isArray(next.children)) {
+      next.children = next.children.map(mapEl);
+    }
+    return next;
+  };
+  return { ...document, children: document.children.map(mapEl) };
+}
 
 /**
  * Import .docx (or .txt/.md/.html/.rtf/.odt best-effort) -> sanitized HTML + Fidelity Report.
@@ -188,12 +214,27 @@ export async function importWordOrTextFile(file) {
 
     const result = await mammoth.convertToHtml(
       { arrayBuffer },
-      { styleMap: MAMMOTH_STYLE_MAP }
+      {
+        styleMap: MAMMOTH_STYLE_MAP,
+        transformDocument: mammoth.transforms.paragraph(preserveDocxParagraphAlignment),
+        includeDefaultStyleMap: true,
+        convertImage: mammoth.images.imgElement((image) =>
+          image.read('base64').then((imageBuffer) => ({
+            src: `data:${image.contentType};base64,${imageBuffer}`
+          }))
+        )
+      }
     );
 
-    const cleanHtml = DOMPurify.sanitize(result.value || '<p></p>', {
+    const alignedHtml = String(result.value || '<p></p>')
+      .replace(/<p class="cq-align-center">/g, '<p style="text-align: center">')
+      .replace(/<p class="cq-align-right">/g, '<p style="text-align: right">')
+      .replace(/<p class="cq-align-justify">/g, '<p style="text-align: justify">');
+
+    const cleanHtml = DOMPurify.sanitize(alignedHtml, {
       USE_PROFILES: { html: true },
-      ADD_ATTR: ['colspan', 'rowspan']
+      ADD_ATTR: ['colspan', 'rowspan', 'style', 'align', 'width', 'height'],
+      ALLOW_DATA_ATTR: true
     });
 
     const mammothMessages = (result.messages || []).map(m => ({
