@@ -57,7 +57,7 @@ export default function MfaChallenge({ factorId, email = '', onVerified, onSignO
     setVerifying(true);
     try {
       const res = method === 'email'
-        ? await verifyEmailTwoFactorOtp({ otpToken, code: clean })
+        ? await verifyEmailTwoFactorOtp({ otpToken, code: clean, email })
         : await verifyTotpCode({ factorId, code: clean });
 
       if (!res.ok) {

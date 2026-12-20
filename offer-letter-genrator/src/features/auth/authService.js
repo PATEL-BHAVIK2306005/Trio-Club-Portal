@@ -475,6 +475,17 @@ export async function sendEmailTwoFactorOtp(email) {
       body: JSON.stringify({ email: cleanEmail })
     });
     const json = await parseJsonSafe(res);
+    if (res.status === 404 || res.status === 405) {
+      // Fallback if /api/auth/send-otp serverless route is not mounted on current host
+      const { error } = await supabase.auth.signInWithOtp({
+        email: cleanEmail,
+        options: { shouldCreateUser: false }
+      });
+      if (error) {
+        return { ok: false, error: error.message || 'Unable to send verification email.' };
+      }
+      return { ok: true, otpToken: 'supabase-email-otp' };
+    }
     if (!res.ok || !json?.ok) {
       return { ok: false, error: json?.error || `SMTP OTP failed (HTTP ${res.status}).` };
     }
@@ -484,8 +495,19 @@ export async function sendEmailTwoFactorOtp(email) {
   }
 }
 
-export async function verifyEmailTwoFactorOtp({ otpToken, code }) {
+export async function verifyEmailTwoFactorOtp({ otpToken, code, email }) {
   const cleanCode = String(code || '').replace(/\s+/g, '');
+  if (otpToken === 'supabase-email-otp') {
+    const { error } = await supabase.auth.verifyOtp({
+      email: String(email || '').trim().toLowerCase(),
+      token: cleanCode,
+      type: 'email'
+    });
+    if (error) {
+      return { ok: false, error: 'Invalid or expired 6-digit email OTP.' };
+    }
+    return { ok: true };
+  }
   try {
     const { data: sessionData } = await supabase.auth.getSession();
     const accessToken = sessionData?.session?.access_token;
