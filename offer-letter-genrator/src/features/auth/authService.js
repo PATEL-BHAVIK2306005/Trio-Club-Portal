@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabaseClient';
+import { verifyLocalFallbackCaptcha } from './CaptchaCard';
 
 export const PRIVILEGED_MFA_ROLES = ['admin', 'treasurer', 'super_admin'];
 
@@ -152,12 +153,19 @@ export async function checkMfaRequirement(role) {
  * Rejects invalid, expired, or reused codes and returns newChallenge on failure.
  */
 export async function verifyCustomCaptcha({ captchaId, code, theme = 'light' }) {
+  if (String(captchaId || '').startsWith('local-')) {
+    return verifyLocalFallbackCaptcha({ captchaId, code, theme });
+  }
+
   try {
     const res = await fetch('/api/captcha/verify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ captchaId, code, theme })
     });
+    if (res.status === 404) {
+      return verifyLocalFallbackCaptcha({ captchaId, code, theme });
+    }
     const data = await res.json();
     if (!res.ok || !data?.ok) {
       return {

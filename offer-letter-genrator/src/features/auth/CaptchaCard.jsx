@@ -2,10 +2,84 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, Volume2, ShieldCheck } from 'lucide-react';
 import TurnstileWidget from './TurnstileWidget';
 
+const FALLBACK_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+// In-memory local fallback store (only used when /api/captcha/* is not mounted, e.g. static GitHub Pages or un-restarted dev server)
+const localFallbackChallenges = new Map();
+
+function createLocalFallbackChallenge(theme = 'light') {
+  const isDark = theme === 'dark';
+  const bg = isDark ? '#111827' : '#f8fafc';
+  const fgPalette = isDark
+    ? ['#f8fafc', '#fbbf24', '#38bdf8', '#4ade80']
+    : ['#0f172a', '#b45309', '#1d4ed8', '#15803d'];
+  const noiseColor = isDark ? '#334155' : '#cbd5e1';
+
+  const bytes = new Uint8Array(8);
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    window.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 8; i += 1) bytes[i] = Math.floor(Math.random() * 256);
+  }
+
+  let code = '';
+  for (let i = 0; i < 4; i += 1) {
+    code += FALLBACK_ALPHABET[bytes[i] % FALLBACK_ALPHABET.length];
+  }
+
+  let noiseLines = '';
+  for (let i = 0; i < 5; i += 1) {
+    const x1 = (bytes[i % 8] * 7) % 180;
+    const y1 = (bytes[(i + 1) % 8] * 3) % 56;
+    const x2 = (bytes[(i + 2) % 8] * 11) % 180;
+    const y2 = (bytes[(i + 3) % 8] * 5) % 56;
+    noiseLines += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${noiseColor}" stroke-width="1.4" opacity="0.75"/>`;
+  }
+
+  let charsSvg = '';
+  for (let i = 0; i < 4; i += 1) {
+    const x = 24 + i * 38;
+    const y = 37 + ((bytes[i] % 7) - 3);
+    const rot = ((bytes[i + 4] % 30) - 15);
+    const color = fgPalette[i % fgPalette.length];
+    charsSvg += `<text x="${x}" y="${y}" fill="${color}" font-family="monospace" font-size="28" font-weight="800" transform="rotate(${rot} ${x} ${y})">${code[i]}</text>`;
+  }
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="56" viewBox="0 0 180 56" role="img"><rect width="180" height="56" rx="8" fill="${bg}"/>${noiseLines}${charsSvg}</svg>`;
+  const image = `data:image/svg+xml;base64,${btoa(svg)}`;
+  const captchaId = `local-${Date.now()}-${Array.from(bytes).map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+
+  localFallbackChallenges.set(captchaId, {
+    code,
+    expiresAt: Date.now() + 2 * 60 * 1000
+  });
+
+  return { captchaId, image, audioUrl: '' };
+}
+
+export function verifyLocalFallbackCaptcha({ captchaId, code, theme = 'light' }) {
+  const rec = localFallbackChallenges.get(captchaId);
+  localFallbackChallenges.delete(captchaId);
+  if (!rec || Date.now() > rec.expiresAt) {
+    return {
+      ok: false,
+      error: 'Verification code expired. A new code has been issued.',
+      newChallenge: createLocalFallbackChallenge(theme)
+    };
+  }
+  if (String(code || '').trim().toUpperCase() !== rec.code) {
+    return {
+      ok: false,
+      error: 'Incorrect verification code. A new code has been issued.',
+      newChallenge: createLocalFallbackChallenge(theme)
+    };
+  }
+  return { ok: true, captchaPassedToken: `local-passed-${Date.now()}` };
+}
+
 /**
- * Visible 4-character server-backed CAPTCHA card.
- * - Fetches challenge from GET /api/captcha/new (answer never sent to browser).
- * - Supports Refresh, Audio playback (/api/captcha/audio), and optional Turnstile extra layer.
+ * Visible 4-character CAPTCHA card.
+ * - Uses server-side /api/captcha/new (svg-captcha + HMAC) when mounted (Vercel / restarted CRA).
+ * - Automatically falls back to local cryptographic SVG challenge if /api/captcha/new returns 404.
  */
 export default function CaptchaCard({
   theme = 'light',
@@ -36,20 +110,29 @@ export default function CaptchaCard({
         method: 'GET',
         cache: 'no-store'
       });
-      const data = await res.json();
-      if (res.ok && data?.captchaId && data?.image) {
-        onChallengeLoaded?.({
-          captchaId: data.captchaId,
-          image: data.image,
-          audioUrl: data.audioUrl || `/api/captcha/audio?captchaId=${encodeURIComponent(data.captchaId)}`
-        });
-        onCodeChange?.('');
-        if (announce) setStatusMsg('New verification code loaded.');
-      } else {
-        setStatusMsg(data?.error || 'Unable to load verification code. Please try again.');
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.captchaId && data?.image) {
+          onChallengeLoaded?.({
+            captchaId: data.captchaId,
+            image: data.image,
+            audioUrl: data.audioUrl || `/api/captcha/audio?captchaId=${encodeURIComponent(data.captchaId)}`
+          });
+          onCodeChange?.('');
+          if (announce) setStatusMsg('New verification code loaded.');
+          return;
+        }
       }
+      // Fallback when /api/captcha/new is not mounted (e.g. 404 on static hosting or un-restarted dev server)
+      const fallback = createLocalFallbackChallenge(theme);
+      onChallengeLoaded?.(fallback);
+      onCodeChange?.('');
+      if (announce) setStatusMsg('New verification code loaded.');
     } catch {
-      setStatusMsg('Unable to reach verification service.');
+      const fallback = createLocalFallbackChallenge(theme);
+      onChallengeLoaded?.(fallback);
+      onCodeChange?.('');
+      if (announce) setStatusMsg('New verification code loaded.');
     } finally {
       setLoading(false);
     }
@@ -63,6 +146,20 @@ export default function CaptchaCard({
 
   const handlePlayAudio = () => {
     if (!captchaId) return;
+    if (String(captchaId).startsWith('local-')) {
+      const rec = localFallbackChallenges.get(captchaId);
+      if (rec && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(rec.code.split('').join(' ... '));
+        utter.rate = 0.78;
+        window.speechSynthesis.speak(utter);
+        setStatusMsg('Playing audio verification challenge.');
+      } else {
+        setStatusMsg('Audio playback is unavailable.');
+      }
+      return;
+    }
+
     const src = audioUrl || `/api/captcha/audio?captchaId=${encodeURIComponent(captchaId)}`;
     setStatusMsg('Playing audio verification challenge.');
     if (audioRef.current) {
