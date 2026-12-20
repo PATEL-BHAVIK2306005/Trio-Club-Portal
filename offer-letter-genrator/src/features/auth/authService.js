@@ -449,6 +449,35 @@ export async function verifyTotpCode({ factorId, code }) {
   return { ok: true };
 }
 
+export async function sendEmailTwoFactorOtp(email) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!cleanEmail) {
+    return { ok: false, error: 'No verified email address found for this account.' };
+  }
+  const { error } = await supabase.auth.signInWithOtp({
+    email: cleanEmail,
+    options: { shouldCreateUser: false }
+  });
+  if (error) {
+    return { ok: false, error: error.message || 'Unable to send 6-digit email OTP.' };
+  }
+  return { ok: true };
+}
+
+export async function verifyEmailTwoFactorOtp({ email, code }) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanCode = String(code || '').replace(/\s+/g, '');
+  const { error } = await supabase.auth.verifyOtp({
+    email: cleanEmail,
+    token: cleanCode,
+    type: 'email'
+  });
+  if (error) {
+    return { ok: false, error: 'Invalid or expired 6-digit email OTP. Please try again.' };
+  }
+  return { ok: true };
+}
+
 export async function signOutCurrentDevice() {
   clearMfaTrust();
   await supabase.auth.signOut({ scope: 'local' });

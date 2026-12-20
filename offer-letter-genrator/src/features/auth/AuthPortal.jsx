@@ -202,6 +202,7 @@ export default function AuthPortal({
       ) : view === 'mfa_challenge' ? (
         <MfaChallenge
           factorId={pendingAuth?.factorId}
+          email={pendingAuth?.profile?.email || ''}
           onVerified={handleMfaComplete}
           onSignOut={handleSignOutMfa}
         />
