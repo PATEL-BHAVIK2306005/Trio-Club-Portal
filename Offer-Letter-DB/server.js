@@ -29,11 +29,12 @@ app.use(cors({
     if (
       !origin ||
       ALLOWED_ORIGINS.includes(origin) ||
-      /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+      /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/.test(origin) ||
+      /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)
     ) {
       return cb(null, true);
     }
-    return cb(new Error('CORS origin not allowed'));
+    return cb(new Error(`CORS origin not allowed: ${origin}`));
   }
 }));
 
