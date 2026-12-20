@@ -64,158 +64,156 @@ export default function CertifierEmailModal({
     ? `Official Notice of Tenure Conclusion / Termination — ${member.name} | ${activeClub.name}`
     : `🎉 Congratulations ${member.name}! Official Appointment & Joining Letter from ${activeClub.name}`;
 
-  // Certifier.io Style HTML Template
+  const verifyHref = `${typeof window !== 'undefined' ? window.location.origin : ''}/?letter=${encodeURIComponent(refId)}`;
+  const ctaColor = activeClub.id === 'GDGOC' ? '#1A73E8' : (activeClub.primaryColor || '#1A73E8');
+  const isTerm = letterType === 'termination';
+
+  // Google-Style Card Email Template (Unified across GDGoC, AWS SBG, Techno Lab; Joining & Termination)
   const certifierHtml = `<!DOCTYPE html>
-<html lang="en">
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
   <title>${subject}</title>
 </head>
-<body style="margin: 0; padding: 0; background-color: #0f172a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #0f172a; padding: 32px 12px;">
+<body style="margin:0;padding:0;width:100%!important;background:#EEF1F5;font-family:'Google Sans',Roboto,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
+  <div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;">
+    ${isTerm ? `Official Tenure Conclusion Notice — ${member.name} (${refId})` : `Official Appointment & Joining Letter — ${member.name} (${refId})`}
+  </div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#EEF1F5;">
     <tr>
-      <td align="center">
-        <!-- Main Email Container -->
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 620px; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.3); border: 1px solid #e2e8f0;">
-          
-          <!-- Top Brand Header Banner (Unified GDGoC / AWS SBG / Techno Lab Geometric Template) -->
+      <td align="center" style="padding:32px 12px 40px 12px;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:640px;">
+
+          <!-- ============ EMAIL HEADER BANNER ============ -->
           <tr>
-            <td style="padding: 0;">
-              ${buildChapterEmailBannerHtml(activeClub.id, letterConfig.bannerVariant)}
-              <div style="background: #0f172a; padding: 10px 24px; text-align: center;">
-                <span style="display: inline-block; padding: 4px 14px; background: rgba(255,255,255,0.14); border-radius: 20px; font-size: 11px; font-weight: 800; color: #ffffff; letter-spacing: 1px; text-transform: uppercase;">
-                  ${letterType === 'termination' ? '★ OFFICIAL TENURE CONCLUSION / TERMINATION NOTICE ★' : '★ OFFICIAL VERIFIED APPOINTMENT ★'}
-                </span>
-              </div>
+            <td style="border-radius:24px 24px 0 0;overflow:hidden;">
+              ${buildChapterEmailBannerHtml(activeClub.id, letterConfig.bannerVariant || (activeClub.id === 'GDGOC' ? 'dark' : undefined))}
             </td>
           </tr>
 
-          <!-- Hero Greeting Section (Certifier.io Style) -->
+          <!-- ============ MAIN CARD ============ -->
           <tr>
-            <td style="padding: 36px 32px 20px 32px; text-align: center;">
-              <div style="font-size: 46px; margin-bottom: 10px;">${letterType === 'termination' ? '📄' : '🎉'}</div>
-              <h2 style="margin: 0 0 8px 0; font-size: 26px; font-weight: 800; color: #0f172a; letter-spacing: -0.5px;">
-                ${letterType === 'termination' ? `Notice of Tenure Conclusion, ${member.name}` : `Congratulations, ${member.name}!`}
-              </h2>
-              <p style="margin: 0; font-size: 15px; color: #475569; line-height: 1.6;">
-                ${letterType === 'termination'
-      ? `This is an official notice regarding the conclusion/termination of your tenure as <strong style="color: #0f172a;">${member.designation || member.roleType}</strong> in the <strong>${member.department || 'Core Team'}</strong> effective <strong>${issueDate}</strong>. We appreciate your contributions during <strong>${tenure}</strong>.`
-      : `We are pleased to officially announce your appointment as <strong style="color: #0f172a;">${member.designation || member.roleType}</strong> in the <strong>${member.department || 'Core Team'}</strong> for <strong>${tenure}</strong>.`
-    }
-              </p>
-            </td>
-          </tr>
+            <td style="background:#FFFFFF;border-radius:0 0 24px 24px;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
 
-          ${customGreetingNote ? `
-          <tr>
-            <td style="padding: 0 32px 20px 32px;">
-              <div style="background: #f0f9ff; border-left: 4px solid #0284c7; border-radius: 0 8px 8px 0; padding: 14px 16px; font-size: 13.5px; color: #0369a1; line-height: 1.5;">
-                <strong style="color: #0284c7;">Message from Chapter Leadership:</strong><br/>
-                ${customGreetingNote}
-              </div>
-            </td>
-          </tr>
-          ` : ''}
-
-          <!-- Certificate / Offer Letter Visual Preview Frame -->
-          <tr>
-            <td style="padding: 0 32px 24px 32px;">
-              <div style="background: #0b1324; border-radius: 12px; padding: 22px 24px; color: #ffffff; text-align: left; border: 1px solid #1e293b; box-shadow: 0 8px 20px rgba(0,0,0,0.25);">
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 12px; margin-bottom: 14px;">
-                  <tr>
-                    <td>
-                      <span style="font-size: 10.5px; color: ${activeClub.primaryColor || '#38bdf8'}; font-weight: 800; letter-spacing: 0.8px;">DIGITAL CREDENTIAL PASS</span>
-                      <div style="font-size: 15px; font-weight: 800; color: #ffffff; margin-top: 2px;">OFFICIAL JOINING LETTER</div>
-                    </td>
-                    <td align="right">
-                      <span style="display: inline-block; padding: 4px 10px; background: rgba(16,185,129,0.2); border: 1px solid #10b981; color: #34d399; font-size: 10.5px; font-weight: 800; border-radius: 20px;">
-                        ✓ VERIFIED AUTHENTIC
-                      </span>
-                    </td>
-                  </tr>
-                </table>
-
-                <!-- Credential Matrix Grid -->
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="font-size: 13px; line-height: 1.6;">
-                  <tr>
-                    <td style="padding: 4px 0; color: #94a3b8; width: 42%;">Candidate Name:</td>
-                    <td style="padding: 4px 0; color: #ffffff; font-weight: 700;">${member.name}</td>
-                  </tr>
-                  <tr>
-                    <td style="padding: 4px 0; color: #94a3b8;">Designation / Role:</td>
-                    <td style="padding: 4px 0; color: ${activeClub.primaryColor || '#38bdf8'}; font-weight: 700;">${member.designation || member.roleType}</td>
-                  </tr>
-                  <tr>
-                    <td style="padding: 4px 0; color: #94a3b8;">Department Wing:</td>
-                    <td style="padding: 4px 0; color: #ffffff; font-weight: 600;">${member.department || 'General Track'}</td>
-                  </tr>
-                  <tr>
-                    <td style="padding: 4px 0; color: #94a3b8;">Credential Ref ID:</td>
-                    <td style="padding: 4px 0; color: #fbbf24; font-family: monospace; font-weight: 700;">${refId}</td>
-                  </tr>
-                  <tr>
-                    <td style="padding: 4px 0; color: #94a3b8;">Date of Issuance:</td>
-                    <td style="padding: 4px 0; color: #ffffff;">${issueDate}</td>
-                  </tr>
-                  <tr>
-                    <td style="padding: 4px 0; color: #94a3b8;">Academic Tenure:</td>
-                    <td style="padding: 4px 0; color: #ffffff;">${tenure}</td>
-                  </tr>
-                </table>
-              </div>
-            </td>
-          </tr>
-
-          <!-- Primary Call to Action Button (Direct Offer Letter Verification Link) -->
-          <tr>
-            <td style="padding: 0 32px 28px 32px; text-align: center;">
-              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin: 0 auto;">
+                <!-- Greeting + Headline + Intro + Pill CTA -->
                 <tr>
-                  <td align="center" style="border-radius: 8px; background: linear-gradient(135deg, ${activeClub.primaryColor || '#0284c7'} 0%, #0f172a 100%);">
-                    <a href="${typeof window !== 'undefined' ? window.location.origin : ''}/?letter=${encodeURIComponent(refId)}" 
-                       target="_blank" 
-                       style="display: inline-block; padding: 14px 34px; font-size: 15px; font-weight: 800; color: #ffffff; text-decoration: none; border-radius: 8px; letter-spacing: 0.3px;">
-                      📄 View &amp; Confirm Appointment
-                    </a>
+                  <td style="padding:36px 40px 0 40px;">
+                    <div style="display:inline-block;padding:4px 12px;border-radius:100px;background:${isTerm ? '#FCE8E6' : '#E8F0FE'};color:${isTerm ? '#C5221F' : '#1A73E8'};font-size:12px;font-weight:700;margin-bottom:16px;">
+                      ${isTerm ? 'OFFICIAL TENURE CONCLUSION NOTICE' : 'OFFICIAL VERIFIED APPOINTMENT'}
+                    </div>
+                    <p style="margin:0 0 16px 0;font-size:16px;line-height:24px;color:#444746;">Hi ${member.name},</p>
+                    <p style="margin:0 0 16px 0;font-size:24px;line-height:32px;font-weight:600;color:#1f1f1f;letter-spacing:-0.3px;">
+                      ${isTerm
+                        ? `Notice of tenure conclusion as ${member.designation || member.roleType}.`
+                        : `Congratulations on your official appointment as ${member.designation || member.roleType}!`}
+                    </p>
+                    <p style="margin:0 0 24px 0;font-size:15px;line-height:24px;color:#444746;">
+                      ${isTerm
+                        ? `On behalf of <strong>${activeClub.name}</strong> at <strong>ITM (SLS) Baroda University</strong>, this serves as formal notice regarding the conclusion of your tenure in the <strong>${member.department || 'Core Team'}</strong> effective <strong>${issueDate}</strong>.`
+                        : `On behalf of <strong>${activeClub.name}</strong> at <strong>ITM (SLS) Baroda University</strong>, we are delighted to welcome you to the <strong>${member.department || 'Core Team'}</strong> for <strong>${tenure}</strong>.`}
+                    </p>
+
+                    ${customGreetingNote ? `
+                    <div style="background:#F0F4F9;border-left:4px solid ${ctaColor};border-radius:0 12px 12px 0;padding:14px 16px;margin:0 0 24px 0;font-size:14px;color:#1f1f1f;line-height:22px;">
+                      <strong>Note from Chapter Leadership:</strong><br/>${customGreetingNote}
+                    </div>
+                    ` : ''}
+
+                    <table role="presentation" border="0" cellspacing="0" cellpadding="0">
+                      <tr>
+                        <td align="center" style="border-radius:100px;background:${ctaColor};">
+                          <a href="${verifyHref}" target="_blank" rel="noopener" style="display:inline-block;padding:14px 36px;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:100px;">
+                            ${isTerm ? 'View Official Notice' : 'View &amp; Verify Offer Letter'}&nbsp;&nbsp;&rarr;
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
                   </td>
                 </tr>
+
+                <!-- Connector Line Motif -->
+                <tr>
+                  <td style="padding:32px 40px 0 40px;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                      <tr>
+                        <td width="10" style="width:10px;"><div style="width:10px;height:10px;background:${ctaColor};border-radius:50%;"></div></td>
+                        <td><div style="height:2px;background:${ctaColor};"></div></td>
+                        <td width="10" style="width:10px;"><div style="width:10px;height:10px;background:${ctaColor};border-radius:50%;"></div></td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- Credential Summary Panel -->
+                <tr>
+                  <td style="padding:24px 40px 0 40px;">
+                    <p style="margin:0 0 14px 0;font-size:20px;line-height:28px;font-weight:600;color:#1f1f1f;">Credential Summary:</p>
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#F0F4F9;border-radius:20px;">
+                      <tr>
+                        <td style="padding:16px;">
+                          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#FFFFFF;border:1px solid #E1E3E1;border-radius:16px;margin-bottom:12px;">
+                            <tr>
+                              <td style="padding:18px 20px;">
+                                <p style="margin:0 0 4px 0;font-size:12px;font-weight:700;color:#188038;">VERIFIED RECORD &middot; ${refId}</p>
+                                <p style="margin:0 0 10px 0;font-size:17px;font-weight:600;color:#1f1f1f;">${member.name}</p>
+                                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="font-size:13.5px;line-height:22px;color:#444746;">
+                                  <tr><td width="40%"><strong>Designation:</strong></td><td>${member.designation || member.roleType}</td></tr>
+                                  <tr><td><strong>Department:</strong></td><td>${member.department || 'Core Leadership'}</td></tr>
+                                  <tr><td><strong>Tenure:</strong></td><td>${tenure}</td></tr>
+                                  <tr><td><strong>Issue Date:</strong></td><td>${issueDate}</td></tr>
+                                </table>
+                              </td>
+                            </tr>
+                          </table>
+
+                          ${member.responsibilities && member.responsibilities.length > 0 && !isTerm ? `
+                          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#FFFFFF;border:1px solid #E1E3E1;border-radius:16px;">
+                            <tr>
+                              <td style="padding:18px 20px;">
+                                <p style="margin:0 0 6px 0;font-size:12px;font-weight:700;color:${ctaColor};">KEY RESPONSIBILITIES</p>
+                                <ul style="margin:0;padding-left:18px;font-size:13.5px;line-height:22px;color:#444746;">
+                                  ${member.responsibilities.map(r => `<li style="margin-bottom:4px;">${r}</li>`).join('')}
+                                </ul>
+                              </td>
+                            </tr>
+                          </table>
+                          ` : ''}
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
+                <!-- Sign-off -->
+                <tr>
+                  <td style="padding:28px 40px 36px 40px;">
+                    <p style="margin:0;font-size:15px;line-height:24px;color:#444746;">Best regards,</p>
+                    <p style="margin:2px 0 0 0;font-size:16px;line-height:24px;font-weight:600;color:#1f1f1f;">${activeClub.name} &middot; ITM (SLS) Baroda University</p>
+                    <p style="margin:4px 0 0 0;font-size:13px;color:#5e5e5e;">Authorized by Dr. Pradeep Laxkar (Faculty Patron / Head CSE)</p>
+                  </td>
+                </tr>
+
               </table>
-              <p style="margin: 12px 0 0 0; font-size: 12px; color: #64748b;">
-                Officially authorized by <strong>Dr. Pradeep Laxkar (Faculty Patron / Head CSE)</strong>
-              </p>
             </td>
           </tr>
 
-          ${member.responsibilities && member.responsibilities.length > 0 ? `
-          <!-- Scope of Responsibilities -->
+          <!-- ============ 4-COLOR GOOGLE FOOTER BAR ============ -->
           <tr>
-            <td style="padding: 0 32px 24px 32px;">
-              <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px 20px;">
-                <h4 style="margin: 0 0 8px 0; font-size: 13px; font-weight: 700; color: #0f172a; text-transform: uppercase; letter-spacing: 0.5px;">
-                  📋 Scope of Responsibilities
-                </h4>
-                <ul style="margin: 0; padding-left: 18px; font-size: 12.5px; color: #475569; line-height: 1.6;">
-                  ${member.responsibilities.map(r => `<li style="margin-bottom: 4px;">${r}</li>`).join('')}
-                </ul>
-              </div>
-            </td>
-          </tr>
-          ` : ''}
-
-          <!-- Institutional Contact & Verification Footer -->
-          <tr>
-            <td style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 24px 32px; text-align: center;">
-              <p style="margin: 0 0 6px 0; font-size: 12.5px; color: #475569; font-weight: 600;">
-                Official Chapter Desk: <a href="mailto:${officialSenderEmail}" style="color: #0284c7; text-decoration: none;">${officialSenderEmail}</a>
-              </p>
-              <p style="margin: 0; font-size: 11.5px; color: #94a3b8; line-height: 1.5;">
-                Department of Computer Science &amp; Engineering<br/>
-                <strong>ITM (sls) Baroda University</strong> • Vadodara, Gujarat 391510<br/>
-                <em>“Think Big... Think Beyond”</em>
-              </p>
-              <div style="margin-top: 12px; font-size: 10.5px; color: #cbd5e1;">
-                ${APP_NAME} • Credential Verification &amp; Appointment Dispatch System
-              </div>
+            <td align="center" style="padding:28px 40px 0 40px;">
+              <table role="presentation" width="120" cellspacing="0" cellpadding="0" border="0" style="width:120px;">
+                <tr>
+                  <td width="30" height="4" style="width:30px;height:4px;background:#1A73E8;"></td>
+                  <td width="30" height="4" style="width:30px;height:4px;background:#EA4335;"></td>
+                  <td width="30" height="4" style="width:30px;height:4px;background:#FBBC04;"></td>
+                  <td width="30" height="4" style="width:30px;height:4px;background:#34A853;"></td>
+                </tr>
+              </table>
+              <p style="margin:16px 0 4px 0;font-size:13px;font-weight:600;color:#1f1f1f;">${activeClub.name}</p>
+              <p style="margin:0 0 6px 0;font-size:12px;color:#5e5e5e;">ITM (SLS) Baroda University &bull; <a href="mailto:${officialSenderEmail}" style="color:#1A73E8;text-decoration:none;">${officialSenderEmail}</a></p>
+              <p style="margin:0;font-size:11px;color:#747775;">${APP_NAME} &bull; Credential Verification &amp; Dispatch</p>
             </td>
           </tr>
 
