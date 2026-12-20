@@ -449,6 +449,15 @@ export async function verifyTotpCode({ factorId, code }) {
   return { ok: true };
 }
 
+async function parseJsonSafe(res) {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { ok: false, error: `HTTP ${res.status}: ${text.slice(0, 120) || 'Non-JSON server response'}` };
+  }
+}
+
 export async function sendEmailTwoFactorOtp(email) {
   const cleanEmail = String(email || '').trim().toLowerCase();
   if (!cleanEmail) {
@@ -465,13 +474,13 @@ export async function sendEmailTwoFactorOtp(email) {
       },
       body: JSON.stringify({ email: cleanEmail })
     });
-    const json = await res.json();
+    const json = await parseJsonSafe(res);
     if (!res.ok || !json?.ok) {
-      return { ok: false, error: json?.error || 'Unable to send 6-digit email OTP via SMTP.' };
+      return { ok: false, error: json?.error || `SMTP OTP failed (HTTP ${res.status}).` };
     }
     return { ok: true, otpToken: json.otpToken };
-  } catch {
-    return { ok: false, error: 'Unable to reach SMTP OTP service.' };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'Network error reaching SMTP OTP service.' };
   }
 }
 
@@ -488,13 +497,13 @@ export async function verifyEmailTwoFactorOtp({ otpToken, code }) {
       },
       body: JSON.stringify({ otpToken, code: cleanCode })
     });
-    const json = await res.json();
+    const json = await parseJsonSafe(res);
     if (!res.ok || !json?.ok) {
       return { ok: false, error: json?.error || 'Invalid or expired 6-digit email OTP.' };
     }
     return { ok: true };
-  } catch {
-    return { ok: false, error: 'Unable to verify 6-digit email OTP.' };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'Unable to verify 6-digit email OTP.' };
   }
 }
 
