@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { APP_NAME } from '../config/brand';
 import { buildChapterEmailBannerHtml } from './GdgocBanner';
 import DOMPurify from 'dompurify';
 import Swal from 'sweetalert2';

@@ -185,11 +185,11 @@ export default function LetterControls({
       </div>
 
       <div className="controls-body">
-        
+
         {/* TAB 1: LETTER FIELDS */}
         {activeTab === 'fields' && (
           <div className="fields-controls-container">
-            
+
             {/* SECTION 0: LETTER TYPE SELECTOR */}
             <div className="controls-section-card">
               <div className="section-card-header">
@@ -469,7 +469,7 @@ export default function LetterControls({
         {/* TAB 2: SIGNATURES (ORGANIZER, ADVISOR, FACULTY MENTOR) */}
         {activeTab === 'signatures' && (
           <div className="signatures-controls-grid">
-            
+
             {/* 1. Organizer 1 Signature Card */}
             <div className="sig-control-card">
               <div className="sig-card-header">
