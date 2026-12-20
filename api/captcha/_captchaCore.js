@@ -1,12 +1,5 @@
 const crypto = require('crypto');
-const path = require('path');
-
-let svgCaptcha;
-try {
-  svgCaptcha = require('svg-captcha');
-} catch {
-  svgCaptcha = require(path.resolve(__dirname, '../../offer-letter-genrator/node_modules/svg-captcha'));
-}
+const svgCaptcha = require('svg-captcha');
 
 const CAPTCHA_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const CAPTCHA_LENGTH = 4;

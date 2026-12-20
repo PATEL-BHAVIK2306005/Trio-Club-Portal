@@ -1025,3 +1025,26 @@ create policy "event_attendance_write_auth" on public.event_attendance for all
 insert into storage.buckets (id, name, public)
 values ('figma-imports', 'figma-imports', true)
 on conflict (id) do nothing;
+
+
+-- ==============================================================================
+-- SUPER ADMIN PROFILE ACTIVATION (Run after creating user in Supabase Auth)
+-- ==============================================================================
+INSERT INTO public.profiles (id, email, full_name, role, status, chapter_code, allowed_chapters, approved_at)
+SELECT
+  u.id,
+  LOWER(u.email),
+  'Bhavikkumar Patel',
+  'admin'::public.app_role,
+  'active'::public.profile_status,
+  'AWS_SBG'::public.chapter_code,
+  ARRAY['AWS_SBG', 'TECHNO_LAB', 'GDGOC']::public.chapter_code[],
+  NOW()
+FROM auth.users u
+WHERE LOWER(u.email) = 'bhavik.itmbu@gmail.com'
+ON CONFLICT (id) DO UPDATE SET
+  role = 'admin'::public.app_role,
+  status = 'active'::public.profile_status,
+  chapter_code = 'AWS_SBG'::public.chapter_code,
+  allowed_chapters = ARRAY['AWS_SBG', 'TECHNO_LAB', 'GDGOC']::public.chapter_code[],
+  approved_at = NOW();

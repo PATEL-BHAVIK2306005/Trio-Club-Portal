@@ -1,8 +1,8 @@
 {
-  "name": "campus-core-link-club",
+  "name": "quad-campus-club",
   "version": "1.0.0",
   "private": true,
-  "description": "Campus Core Link Club - Multi-Club Offer & Appointment Letter Portal with Vercel Serverless Nodemailer",
+  "description": "Quad Campus Club (QCC) - Multi-Club Offer & Appointment Letter Portal with Vercel Serverless API",
   "scripts": {
     "build": "cd offer-letter-genrator && npm install --legacy-peer-deps && CI=false npm run build",
     "vercel-build": "cd offer-letter-genrator && npm install --legacy-peer-deps && CI=false npm run build",
