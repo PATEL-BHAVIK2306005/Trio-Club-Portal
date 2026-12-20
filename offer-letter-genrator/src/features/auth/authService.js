@@ -244,6 +244,12 @@ export async function signInWithSupabase({ identifier, password, captchaToken })
         error: 'Please verify your email address using the link sent to your inbox before signing in.'
       };
     }
+    if (msg.includes('captcha') || msg.includes('turnstile')) {
+      return {
+        ok: false,
+        error: 'Server CAPTCHA verification failed. Ensure Turnstile keys match in Supabase & Vercel, or disable Turnstile in Supabase.'
+      };
+    }
 
     const updatedLock = recordFailedAttempt(cleanId);
     try {
