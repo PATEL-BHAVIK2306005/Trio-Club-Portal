@@ -7,6 +7,13 @@ const Member = require('./models/Member');
 const Branding = require('./models/Branding');
 const seedMembers = require('./data/seedData');
 
+const captchaNew = require('../api/captcha/new');
+const captchaVerify = require('../api/captcha/verify');
+const captchaAudio = require('../api/captcha/audio');
+const sendEmailOtp = require('../api/auth/send-otp');
+const verifyEmailOtp = require('../api/auth/verify-otp');
+const sendOfferLetterApi = require('../api/send-offer-letter');
+
 const app = express();
 const PORT = process.env.PORT || 5000;
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/aws_sbg_itmbu';
@@ -19,7 +26,13 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'http://localhost:3000,h
 
 app.use(cors({
   origin: (origin, cb) => {
-    if (!origin || ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
+    if (
+      !origin ||
+      ALLOWED_ORIGINS.includes(origin) ||
+      /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+    ) {
+      return cb(null, true);
+    }
     return cb(new Error('CORS origin not allowed'));
   }
 }));
@@ -74,6 +87,14 @@ async function requireSupabaseRole(req, res, next, allowedRoles = ['admin', 'co_
 }
 
 app.use(express.json({ limit: '25mb' }));
+
+// Serverless-compatible CAPTCHA, 2FA Email OTP, and Offer Letter SMTP routes
+app.get('/api/captcha/new', (req, res) => captchaNew(req, res));
+app.post('/api/captcha/verify', (req, res) => captchaVerify(req, res));
+app.get('/api/captcha/audio', (req, res) => captchaAudio(req, res));
+app.post('/api/auth/send-otp', (req, res) => sendEmailOtp(req, res));
+app.post('/api/auth/verify-otp', (req, res) => verifyEmailOtp(req, res));
+app.post('/api/send-offer-letter', (req, res) => sendOfferLetterApi(req, res));
 app.use(express.urlencoded({ limit: '25mb', extended: true, parameterLimit: 100000 }));
 
 // 1. Get all members (optionally filtered by organization, department, search)
