@@ -1112,13 +1112,15 @@ function App() {
 
       Swal.fire({
         toast: true,
-        position: 'top-end',
+        position: 'bottom-end',
         showConfirmButton: false,
-        timer: 2500,
-        timerProgressBar: true,
-        title: 'Saved to Cloud Database',
-        text: `${targetOrg} synced`,
+        timer: 1600,
+        timerProgressBar: false,
+        title: `Saved (${targetOrg})`,
         icon: 'success',
+        width: 'auto',
+        padding: '8px 14px',
+        customClass: { popup: 'cq-compact-swal-toast' },
         background: appTheme === 'dark' ? '#111827' : '#ffffff',
         color: appTheme === 'dark' ? '#f8fafc' : '#0f172a'
       });
