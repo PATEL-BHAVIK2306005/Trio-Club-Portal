@@ -4,7 +4,8 @@ export const GDGOC_BANNER_THEMES = {
   yellow: { id: 'yellow', label: 'Gold / Yellow', bg: '#FFE680', accent: '#F9AB00', dot: '#E37400', ink: '#1E293B', sub: '#78350F' },
   blue: { id: 'blue', label: 'Sky / Blue', bg: '#CBEFFF', accent: '#22C1F1', dot: '#1D4ED8', ink: '#0F172A', sub: '#1E3A8A' },
   green: { id: 'green', label: 'Mint / Green', bg: '#C8F7C5', accent: '#22C55E', dot: '#15803D', ink: '#0F172A', sub: '#14532D' },
-  pink: { id: 'pink', label: 'Coral / Pink', bg: '#FFD6E0', accent: '#F45D96', dot: '#DC2626', ink: '#0F172A', sub: '#881337' }
+  pink: { id: 'pink', label: 'Coral / Pink', bg: '#FFD6E0', accent: '#F45D96', dot: '#DC2626', ink: '#0F172A', sub: '#881337' },
+  dark: { id: 'dark', label: 'Dark Neon', bg: '#16181D', accent: '#38BDF8', dot: '#2563EB', ink: '#F8FAFC', sub: '#60A5FA' }
 };
 
 export const CHAPTER_BANNER_PRESETS = {
