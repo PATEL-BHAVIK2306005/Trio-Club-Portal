@@ -9,6 +9,7 @@
     "start": "cd offer-letter-genrator && npm start"
   },
   "dependencies": {
-    "nodemailer": "^6.9.13"
+    "nodemailer": "^6.9.13",
+    "svg-captcha": "^1.4.0"
   }
 }

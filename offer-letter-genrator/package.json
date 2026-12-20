@@ -1,6 +1,7 @@
 {
-  "name": "campus-core-link-club",
+  "name": "quad-campus-club",
   "version": "0.1.0",
+  "description": "Quad Campus Club (QCC) — ITM (SLS) Baroda University Official Offer Letter & Credential Portal",
   "private": true,
   "homepage": ".",
   "proxy": "http://localhost:5000",
@@ -43,6 +44,7 @@
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-scripts": "5.0.1",
+    "svg-captcha": "^1.4.0",
     "sweetalert2": "^11.26.25",
     "web-vitals": "^2.1.4"
   },

@@ -1,3 +1,4 @@
+import { APP_NAME } from '../config/brand';
 import React, { useState, useEffect } from 'react';
 import Swal from 'sweetalert2';
 import { supabase } from '../lib/supabaseClient';
@@ -1765,13 +1766,13 @@ export default function SuperAdminConsole({
             )}
 
             {/* ======================================================== */}
-            {/* 4. THE CLUB QUERY GLOBAL GOVERNANCE & VISIBILITY SWITCHES */}
+            {/* 4. QUAD CAMPUS CLUB GLOBAL GOVERNANCE & VISIBILITY SWITCHES */}
             {/* ======================================================== */}
             {activeTab === 'governance' && (
               <div className="super-tab-view">
                 <div className="tab-view-header">
                   <div>
-                    <h3>The Club Query Global Governance & Chapter Visibility</h3>
+                    <h3>{APP_NAME} Global Governance & Chapter Visibility</h3>
                     <p>Enable/disable chapter visibility in navbar/login, configure academic tenure, and update reference numbering series.</p>
                   </div>
                   <button className="super-btn-primary" onClick={handleSaveGovernance}>

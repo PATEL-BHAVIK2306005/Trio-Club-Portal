@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { APP_NAME } from '../config/brand';
+import { buildChapterEmailBannerHtml } from './GdgocBanner';
 import DOMPurify from 'dompurify';
 import Swal from 'sweetalert2';
 import { sendDirectReactEmail, getEmailConfig, saveEmailConfig, getMasterSmtpConfig } from '../services/reactEmailService';
@@ -76,18 +78,15 @@ export default function CertifierEmailModal({
         <!-- Main Email Container -->
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 620px; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.3); border: 1px solid #e2e8f0;">
           
-          <!-- Top Brand Header Banner -->
+          <!-- Top Brand Header Banner (Unified GDGoC / AWS SBG / Techno Lab Geometric Template) -->
           <tr>
-            <td style="background: linear-gradient(135deg, ${activeClub.primaryColor || '#ff9900'} 0%, #0f172a 100%); padding: 32px 24px; text-align: center;">
-              <div style="display: inline-block; padding: 5px 14px; background: rgba(255,255,255,0.2); border-radius: 20px; font-size: 11px; font-weight: 800; color: #ffffff; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 12px; border: 1px solid rgba(255,255,255,0.3);">
-                ${letterType === 'termination' ? '★ OFFICIAL TENURE CONCLUSION / TERMINATION NOTICE ★' : '★ OFFICIAL VERIFIED APPOINTMENT ★'}
+            <td style="padding: 0;">
+              ${buildChapterEmailBannerHtml(activeClub.id, letterConfig.bannerVariant)}
+              <div style="background: #0f172a; padding: 10px 24px; text-align: center;">
+                <span style="display: inline-block; padding: 4px 14px; background: rgba(255,255,255,0.14); border-radius: 20px; font-size: 11px; font-weight: 800; color: #ffffff; letter-spacing: 1px; text-transform: uppercase;">
+                  ${letterType === 'termination' ? '★ OFFICIAL TENURE CONCLUSION / TERMINATION NOTICE ★' : '★ OFFICIAL VERIFIED APPOINTMENT ★'}
+                </span>
               </div>
-              <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;">
-                ${activeClub.name.toUpperCase()}
-              </h1>
-              <p style="color: rgba(255,255,255,0.92); margin: 6px 0 0 0; font-size: 13px; font-weight: 500;">
-                Department of Computer Science &amp; Engineering • ITM (sls) Baroda University
-              </p>
             </td>
           </tr>
 
@@ -215,7 +214,7 @@ export default function CertifierEmailModal({
                 <em>“Think Big... Think Beyond”</em>
               </p>
               <div style="margin-top: 12px; font-size: 10.5px; color: #cbd5e1;">
-                The Club Query • Credential Verification &amp; Appointment Dispatch System
+                ${APP_NAME} • Credential Verification &amp; Appointment Dispatch System
               </div>
             </td>
           </tr>

@@ -1,3 +1,4 @@
+import { APP_NAME } from '../config/brand';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   ArrowUpRight,
@@ -266,7 +267,7 @@ ${(generatedBlueprint.agenda || []).map(a => `• [${a.time}] ${a.event}`).join(
 Outcomes & Certification:
 ${(generatedBlueprint.prizesAndOutcomes || []).map(p => `• ${p}`).join('\n')}
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Generated via The Club Query AI Event Studio
+Generated via ${APP_NAME} AI Event Studio
     `.trim();
 
     navigator.clipboard.writeText(text);

@@ -63,3 +63,10 @@ Status legend: `[ ]` todo | `[-]` doing | `[x]` done
 - [x] 8.4 Full Jest suite (12/12 passing across `documentationEditor.test.js` & `v4CoreSuites.test.js`)
 - [x] 8.5 Accessibility & responsive audit (`360px`, `768px`, `1280px`, `1920px`)
 - [x] 8.6 Rewrite `README.md` + Final Report
+
+## Area 9: Login / Auth Screen Redesign
+- [x] 9.1 `src/features/auth/` components (`AuthLayout`, `SignInForm`, `RequestAccessForm`, `ForgotPassword`, `ResetPassword`, `MfaEnroll`, `MfaChallenge`, `PublicVerify`, `TurnstileWidget`, `AuthPortal`) using `src/components/ui` & `tokens.css`
+- [x] 9.2 Remove pre-login role/chapter selection; load role & chapter strictly from `profiles` post-auth + post-login chapter picker for multi-chapter users
+- [x] 9.3 Replace client-side canvas CAPTCHA with accessible Cloudflare Turnstile (`REACT_APP_TURNSTILE_SITE_KEY`)
+- [x] 9.4 Mandatory TOTP MFA (`admin`, `treasurer`, `super_admin`), pending/suspended status screens, 30-min idle timeout, sign-out all devices, `/verify` public route
+- [x] 9.5 Jest suite (`authRedesign.test.js`) covering login, lockout, pending/suspended, MFA, no client role/chapter, `/verify` NOT FOUND, expired reset link

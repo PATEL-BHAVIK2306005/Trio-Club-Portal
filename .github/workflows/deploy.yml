@@ -1,4 +1,4 @@
-name: Deploy Trio Club Portal to GitHub Pages
+name: Deploy Quad Campus Club to GitHub Pages
 
 on:
   push:

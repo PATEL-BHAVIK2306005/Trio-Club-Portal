@@ -1,6 +1,6 @@
-# The Club Query — V4 Institutional Chapter Command Portal
+# Quad Campus Club (QCC) — V4 Institutional Chapter Command Portal
 
-**ITM (sls) Baroda University** • Multi-Chapter Governance, Appointment Letters, Certificates, Treasury & Word-Grade Documentation Studio (`AWS_SBG`, `TECHNO_LAB`, `GDGOC`).
+**ITM (SLS) Baroda University** • Multi-Chapter Governance, Appointment Letters, Certificates, Treasury & Word-Grade Documentation Studio (`AWS_SBG`, `TECHNO_LAB`, `GDGOC`, plus 4th Chapter Coming Soon).
 
 ---
 

@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { CLUB_CONFIGS } from '../data/teamData';
+import { getChapterBannerPalette } from './GdgocBanner';
 
 // Modern Feather/Lucide SVG Icons for clean, professional UI
 const Icons = {
@@ -352,6 +353,46 @@ export default function LetterControls({
                     className="clean-input"
                   />
                 </div>
+
+                {/* EDITABLE 4: BANNER COLOR VARIATION */}
+                {(() => {
+                  const palette = getChapterBannerPalette(clubConfig.id, config.bannerVariant);
+                  return (
+                    <div className="form-group-clean full-width-col">
+                      <label className="clean-label">
+                        <span className="label-with-icon"><Icons.Layers /> Banner Color Variation</span>
+                      </label>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        {Object.values(palette.variants).map((v) => {
+                          const isSelected = palette.theme.id === v.id;
+                          return (
+                            <button
+                              key={v.id}
+                              type="button"
+                              onClick={() => onChangeConfig('bannerVariant', v.id)}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 6,
+                                padding: '6px 12px',
+                                borderRadius: 8,
+                                border: isSelected ? `2px solid ${v.ink}` : '1.5px solid #cbd5e1',
+                                background: v.bg,
+                                color: v.ink,
+                                fontSize: 12,
+                                fontWeight: 700,
+                                cursor: 'pointer'
+                              }}
+                            >
+                              <span style={{ width: 10, height: 10, borderRadius: '50%', background: v.accent, border: `1px solid ${v.ink}` }} />
+                              <span>{v.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 
@@ -429,10 +470,10 @@ export default function LetterControls({
         {activeTab === 'signatures' && (
           <div className="signatures-controls-grid">
             
-            {/* 1. Organizer Signature Card */}
+            {/* 1. Organizer 1 Signature Card */}
             <div className="sig-control-card">
               <div className="sig-card-header">
-                <span className="sig-role-badge">SIGNATORY 1</span>
+                <span className="sig-role-badge">ORGANIZER 1</span>
                 <strong>Lead Organizer</strong>
               </div>
 
@@ -497,11 +538,11 @@ export default function LetterControls({
               </div>
             </div>
 
-            {/* 2. Faculty Advisor Signature Card */}
+            {/* 2. Organizer 2 / Advisor Signature Card */}
             <div className="sig-control-card">
               <div className="sig-card-header">
-                <span className="sig-role-badge fac-badge">SIGNATORY 2</span>
-                <strong>Faculty Advisor</strong>
+                <span className="sig-role-badge fac-badge">ORGANIZER 2</span>
+                <strong>Co-Organizer / Advisor</strong>
               </div>
 
               <div className="form-group-compact">
@@ -565,11 +606,11 @@ export default function LetterControls({
               </div>
             </div>
 
-            {/* 3. Faculty Mentor Signature Card */}
+            {/* 3. Organizer 3 / Faculty Mentor Signature Card */}
             <div className="sig-control-card">
               <div className="sig-card-header">
-                <span className="sig-role-badge fac-badge">SIGNATORY 3</span>
-                <strong>Faculty Mentor / Head</strong>
+                <span className="sig-role-badge fac-badge">ORGANIZER 3</span>
+                <strong>Organizer / Faculty Mentor</strong>
               </div>
 
               <div className="form-group-compact">

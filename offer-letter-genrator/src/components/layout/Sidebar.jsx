@@ -24,6 +24,7 @@ import {
   UserCheck,
   History
 } from 'lucide-react';
+import { APP_NAME, APP_SUBTITLE } from '../../config/brand';
 import './Sidebar.css';
 
 const STORAGE_LIMIT_MB = 500;
@@ -278,7 +279,7 @@ function Sidebar({
             type="button"
             className="cq-brand-btn"
             onClick={() => navigate('dashboard')}
-            title="The Club Query — Go to Dashboard"
+            title={`${APP_NAME} — Go to Dashboard`}
           >
             <div className="cq-brand-logo">
               {activeOrg === 'AWS_SBG' ? (
@@ -293,8 +294,8 @@ function Sidebar({
             </div>
             {!isCollapsed && (
               <div className="cq-brand-text">
-                <span className="cq-brand-name">The Club Query</span>
-                <span className="cq-brand-sub">ITM (sls) Baroda University</span>
+                <span className="cq-brand-name">{APP_NAME}</span>
+                <span className="cq-brand-sub">{APP_SUBTITLE}</span>
               </div>
             )}
           </button>

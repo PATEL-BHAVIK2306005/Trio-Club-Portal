@@ -10,9 +10,20 @@ import EditMemberModal from './components/EditMemberModal';
 import PromoteMemberModal from './components/PromoteMemberModal';
 import TeamManagement from './components/TeamManagement';
 import BrandingSettings from './components/BrandingSettings';
-import AuthScreen from './components/AuthScreen';
+import { formatPageTitle } from './config/brand';
+import {
+  AuthPortal,
+  PublicVerify,
+  fetchUserProfile,
+  buildAppUserFromProfile,
+  checkMfaRequirement,
+  isPrivilegedRole,
+  signOutCurrentDevice,
+  signOutAllDevices
+} from './features/auth';
+import { supabase } from './lib/supabaseClient';
+import { Modal, Button, Skeleton } from './components/ui';
 import CertifierEmailModal from './components/CertifierEmailModal';
-import PublicCertificateVerification from './components/certificates/PublicCertificateVerification';
 import PublicOfferLetterVerification from './components/PublicOfferLetterVerification';
 import { getLocalCertificates, fetchCertificatesFromSupabase } from './services/certificateVaultService';
 import ExecutiveDashboard from './components/ExecutiveDashboard';
@@ -96,22 +107,107 @@ function App() {
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [isAuditLogOpen, setIsAuditLogOpen] = useState(false);
   const [isEventCheckInOpen, setIsEventCheckInOpen] = useState(false);
-  const [letterStudioMobileTab, setLetterStudioMobileTab] = useState('letter'); // 'roster' | 'letter'
 
-  // Auth state
-  const [currentUser, setCurrentUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem('offer_gen_user');
-      const user = saved ? JSON.parse(saved) : null;
-      const customAvatar = localStorage.getItem('user_profile_avatar');
-      if (user && customAvatar) {
-        user.avatar = customAvatar;
-      }
-      return user;
-    } catch (e) {
-      return null;
+  // Auth state (Supabase session only — never store roles/passwords in localStorage)
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [idleWarningOpen, setIdleWarningOpen] = useState(false);
+
+  const [authRouteInfo] = useState(() => {
+    if (typeof window === 'undefined') {
+      return { initialView: 'signin', isVerifyRoute: false, verifyId: '' };
     }
+    const { pathname, search, hash } = window.location;
+    const params = new URLSearchParams(search);
+    const hashParams = new URLSearchParams(hash.replace(/^#/, ''));
+    const isExpired =
+      params.get('error_code') === 'otp_expired' ||
+      hashParams.get('error_code') === 'otp_expired' ||
+      params.get('error') === 'access_denied';
+    const isRecovery =
+      pathname === '/reset-password' ||
+      params.get('type') === 'recovery' ||
+      hashParams.get('type') === 'recovery';
+
+    return {
+      initialView: isExpired ? 'reset_expired' : (isRecovery ? 'reset' : 'signin'),
+      isVerifyRoute: pathname === '/verify',
+      verifyId: params.get('verify') || ''
+    };
   });
+
+  // Restore Supabase session without flashing login screen
+  useEffect(() => {
+    let mounted = true;
+    // Purge legacy insecure session key if present
+    try { localStorage.removeItem('offer_gen_user'); } catch { }
+
+    const restoreSession = async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const sessionUser = data?.session?.user;
+        if (sessionUser && authRouteInfo.initialView === 'signin') {
+          const profile = await fetchUserProfile(sessionUser.id);
+          if (profile && String(profile.status).toLowerCase() === 'active') {
+            const mfa = await checkMfaRequirement(profile.role);
+            if (!mfa.mfaStep && mounted) {
+              const appUser = buildAppUserFromProfile(profile);
+              setCurrentUser(appUser);
+              setActiveOrg(appUser.organization || 'AWS_SBG');
+            }
+          }
+        }
+      } catch {
+        // Stay unauthenticated
+      } finally {
+        if (mounted) setAuthLoading(false);
+      }
+    };
+
+    restoreSession();
+
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') {
+        setCurrentUser(null);
+      }
+    });
+
+    return () => {
+      mounted = false;
+      sub?.subscription?.unsubscribe();
+    };
+  }, [authRouteInfo.initialView]);
+
+  // 30-minute idle timeout for privileged roles
+  useEffect(() => {
+    if (!currentUser || !isPrivilegedRole(currentUser.role)) return undefined;
+    const IDLE_MS = 30 * 60 * 1000;
+    const WARN_MS = 28 * 60 * 1000;
+    let warnTimer;
+    let logoutTimer;
+
+    const resetTimers = () => {
+      clearTimeout(warnTimer);
+      clearTimeout(logoutTimer);
+      setIdleWarningOpen(false);
+      warnTimer = setTimeout(() => setIdleWarningOpen(true), WARN_MS);
+      logoutTimer = setTimeout(() => {
+        setIdleWarningOpen(false);
+        signOutCurrentDevice();
+        setCurrentUser(null);
+      }, IDLE_MS);
+    };
+
+    const events = ['mousedown', 'keydown', 'scroll', 'touchstart'];
+    events.forEach((ev) => window.addEventListener(ev, resetTimers, { passive: true }));
+    resetTimers();
+
+    return () => {
+      clearTimeout(warnTimer);
+      clearTimeout(logoutTimer);
+      events.forEach((ev) => window.removeEventListener(ev, resetTimers));
+    };
+  }, [currentUser]);
 
   // Profile Modal State & Avatar Handler
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
@@ -132,9 +228,14 @@ function App() {
     });
   };
 
-  // App Theme State (Dark / Light)
+  // App Theme State (Dark / Light) — respects prefers-color-scheme on first visit
   const [appTheme, setAppTheme] = useState(() => {
-    return localStorage.getItem('itmbu_portal_theme') || localStorage.getItem('itmbu_auth_theme') || 'light';
+    const saved = localStorage.getItem('itmbu_portal_theme') || localStorage.getItem('itmbu_auth_theme');
+    if (saved === 'dark' || saved === 'light') return saved;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+      return 'dark';
+    }
+    return 'light';
   });
 
   useEffect(() => {
@@ -213,14 +314,14 @@ function App() {
 
   useEffect(() => {
     const chapterLabel = CLUB_CONFIGS[activeOrg]?.shortName || activeOrg;
-    document.title = `The Club Query • ${chapterLabel}`;
+    document.title = formatPageTitle(currentUser ? chapterLabel : 'Sign in');
     const favicon = document.querySelector("link[rel~='icon']");
     if (favicon) {
       const color = activeOrg === 'AWS_SBG' ? '%23ff9900' : activeOrg === 'TECHNO_LAB' ? '%230f766e' : '%231d4ed8';
       const letter = activeOrg === 'AWS_SBG' ? 'A' : activeOrg === 'TECHNO_LAB' ? 'T' : 'G';
       favicon.href = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='${color}'/><text x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Inter,sans-serif' font-weight='700' font-size='18'>${letter}</text></svg>`;
     }
-  }, [activeOrg]);
+  }, [activeOrg, currentUser]);
 
   // Data & Member State (Loaded instantly from localStorage with 0ms lag + Auto-healing corruption filter)
   const [members, setMembers] = useState(() => {
@@ -843,14 +944,15 @@ function App() {
   const handleLogin = (userSession) => {
     setCurrentUser(userSession);
     setActiveOrg(userSession.organization || 'AWS_SBG');
-    safeLocalStorageSet('offer_gen_user', JSON.stringify(userSession));
   };
 
-  const handleLogout = () => {
+  const handleLogout = async (allDevices = false) => {
+    if (allDevices) {
+      await signOutAllDevices();
+    } else {
+      await signOutCurrentDevice();
+    }
     setCurrentUser(null);
-    try {
-      localStorage.removeItem('offer_gen_user');
-    } catch (e) { }
   };
 
   const handleSwitchOrg = (newOrg) => {
@@ -858,7 +960,6 @@ function App() {
     if (currentUser) {
       const updatedUser = { ...currentUser, organization: newOrg };
       setCurrentUser(updatedUser);
-      safeLocalStorageSet('offer_gen_user', JSON.stringify(updatedUser));
     }
   };
 
@@ -1493,18 +1594,17 @@ function App() {
     }, 250);
   };
 
-  // If Public Certificate Verification is requested (via QR scan or search lookup)
+  // If Public Certificate Verification is requested (via QR scan, /verify, or ?verify=ID)
   if (publicVerifyId) {
     return (
-      <PublicCertificateVerification
-        certificateId={publicVerifyId}
-        allCertificates={certificates}
-        itmbuLogo={itmbuLogo}
-        clubLogo={activeClubLogo}
-        onNavigateHome={() => {
+      <PublicVerify
+        initialId={publicVerifyId}
+        theme={appTheme}
+        onToggleTheme={toggleAppTheme}
+        onBackToAuth={() => {
           setPublicVerifyId(null);
           if (typeof window !== 'undefined') {
-            window.history.replaceState(null, '', window.location.pathname);
+            window.history.replaceState(null, '', '/');
           }
         }}
       />
@@ -1531,18 +1631,50 @@ function App() {
     );
   }
 
-  // If user is not authenticated, show AuthScreen
+  // Public /verify route (no login required)
+  if (authRouteInfo.isVerifyRoute) {
+    return (
+      <PublicVerify
+        initialId={authRouteInfo.verifyId}
+        theme={appTheme}
+        onToggleTheme={toggleAppTheme}
+        onBackToAuth={() => {
+          window.history.replaceState(null, '', '/');
+          window.location.reload();
+        }}
+      />
+    );
+  }
+
+  // Loading skeleton while Supabase session is restored (prevents login form flash)
+  if (authLoading) {
+    return (
+      <div className="cq-auth-page" aria-busy="true" aria-label="Restoring session">
+        <div className="cq-auth-center">
+          <div className="cq-card" style={{ width: '100%', maxWidth: 1100, padding: 'var(--space-8)', display: 'grid', gap: 16 }}>
+            <Skeleton width="35%" height={28} />
+            <Skeleton width="60%" height={18} />
+            <Skeleton width="100%" height={180} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // If user is not authenticated, show redesigned AuthPortal
   if (!currentUser) {
     return (
-      <AuthScreen
+      <AuthPortal
+        theme={appTheme}
+        onToggleTheme={toggleAppTheme}
         onLogin={handleLogin}
-        onVerifyCertificate={(certId) => {
-          setPublicVerifyId(certId);
+        initialView={authRouteInfo.initialView}
+        onOpenVerify={() => {
+          setPublicVerifyId('DEMO-VERIFY');
           if (typeof window !== 'undefined') {
-            window.history.pushState(null, '', `?verify=${encodeURIComponent(certId)}`);
+            window.history.pushState(null, '', '/verify');
           }
         }}
-        visibleChapters={visibleChapters}
       />
     );
   }
@@ -1557,13 +1689,6 @@ function App() {
   const isFacultyAdvisor = rawUserRole.includes('FACULTY') || rawUserRole.includes('MENTOR') || rawUserRole.includes('ADVISOR');
   const isMediaCreative = rawUserRole.includes('MEDIA') || rawUserRole.includes('CREATIVE');
   const isCoreMember = !isAdmin && !isCoLeads && !isDocProvider && !isDeveloper && !isTreasurerRole && !isFacultyAdvisor && !isMediaCreative;
-
-  const isSuperAdmin = isAdmin;
-  const isTreasurer = isAdmin || isCoLeads || isTreasurerRole;
-  const isDirectorOrLead = isAdmin || isCoLeads;
-  const isCertifier = isAdmin || isDocProvider;
-  const isStudent = isCoreMember;
-  const isOrganizer = isAdmin || isCoLeads;
 
   const rolePerspectiveBadge = isAdmin
     ? { title: 'Master Administrator', icon: <Crown size={11} color="#ffffff" />, color: '#f59e0b', tag: 'UNIVERSAL ADMIN' }
@@ -1649,7 +1774,6 @@ function App() {
             certificates={certificates}
             onSelectMemberForLetter={(m) => {
               setSelectedMember(m);
-              setLetterStudioMobileTab('letter');
             }}
             onNavigateView={setCurrentView}
             onSwitchOrg={handleSwitchOrg}
@@ -1671,7 +1795,6 @@ function App() {
                 onSelectMemberForLetter={(member) => {
                   setSelectedMember(member);
                   setCurrentView('letter_studio');
-                  setLetterStudioMobileTab('letter');
                 }}
                 onOpenAddMember={() => setIsAddModalOpen(true)}
                 onOpenBatchModal={() => setIsBatchModalOpen(true)}
@@ -1692,7 +1815,6 @@ function App() {
                 selectedMember={currentActiveMember}
                 onSelectMember={(member) => {
                   setSelectedMember(member);
-                  setLetterStudioMobileTab('letter');
                   if (isAWS) {
                     setAwsLetterConfig(prev => ({ ...prev, letterRefId: member.letterRefId || '' }));
                   } else if (isTechno) {
@@ -1941,7 +2063,7 @@ function App() {
         <button
           type="button"
           className={`mobile-bottom-nav-item ${currentView === 'letter_studio' ? 'active' : ''}`}
-          onClick={() => { setCurrentView('letter_studio'); setLetterStudioMobileTab('letter'); setIsMobileDrawerOpen(false); }}
+          onClick={() => { setCurrentView('letter_studio'); setIsMobileDrawerOpen(false); }}
         >
           <FileText size={19} />
           <span>Letter</span>
@@ -2134,6 +2256,25 @@ function App() {
           setIsProfileModalOpen(false);
         }}
       />
+
+      {/* Idle Session Timeout Warning Modal for Privileged Roles */}
+      <Modal
+        isOpen={idleWarningOpen}
+        onClose={() => setIdleWarningOpen(false)}
+        title="Session Expiring Soon"
+      >
+        <p style={{ margin: '0 0 16px', fontSize: 14 }}>
+          For your security, your privileged session will automatically sign out in 2 minutes due to inactivity.
+        </p>
+        <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+          <Button variant="secondary" onClick={() => handleLogout(false)}>
+            Sign out now
+          </Button>
+          <Button variant="primary" onClick={() => setIdleWarningOpen(false)}>
+            Stay signed in
+          </Button>
+        </div>
+      </Modal>
 
       {/* PRINT-ONLY CONTAINER */}
       {batchPrintList && batchPrintList.length > 0 ? (

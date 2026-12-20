@@ -1,3 +1,4 @@
+import { APP_NAME } from '../config/brand';
 /**
  * Merge-field substitution and Document Editor RBAC helpers.
  */
@@ -28,7 +29,7 @@ export function buildMergeContext(member = {}, clubConfig = {}) {
     date: today,
     designation: member?.designation || 'Core Team Member',
     department: member?.department || 'Operations',
-    chapter_name: clubConfig?.name || clubConfig?.shortName || 'The Club Query',
+    chapter_name: clubConfig?.name || clubConfig?.shortName || APP_NAME,
     email: member?.email || clubConfig?.email || '',
     semester: member?.semester || '',
     branch: member?.branch || 'B.Tech CSE',

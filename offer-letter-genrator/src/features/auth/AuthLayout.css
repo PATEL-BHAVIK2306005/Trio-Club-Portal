@@ -1,0 +1,628 @@
+/* ============================================================================
+ * THE CLUB QUERY — AREA 9 AUTH LAYOUT & ACCESSIBLE THEME TOKENS
+ * Minimum body: 14px | Labels: 13px | Nothing below 12px | WCAG AA contrast
+ * ============================================================================ */
+
+.cq-auth-page {
+  min-height: 100vh;
+  background: var(--color-bg);
+  color: var(--color-text);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-4);
+  position: relative;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.cq-auth-topbar {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.cq-auth-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.cq-auth-center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cq-auth-card {
+  width: 100%;
+  max-width: 1100px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 44% 56%;
+  animation: cq-auth-fade-in 240ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes cq-auth-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cq-auth-card {
+    animation: none;
+  }
+  .cq-auth-card * {
+    transition: none !important;
+  }
+}
+
+/* Left Brand Panel — Neutral + Subtle Chapter Gradient, WCAG AA contrast */
+.cq-auth-brand {
+  position: relative;
+  padding: var(--space-8);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-6);
+  background:
+    radial-gradient(circle at 15% 15%, var(--chapter-accent-soft) 0%, transparent 55%),
+    linear-gradient(155deg, var(--color-surface-2) 0%, var(--color-surface) 100%);
+  border-right: 1px solid var(--color-border);
+}
+
+.cq-auth-brand-top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.cq-auth-logo-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.cq-auth-logo-mark {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--chapter-accent);
+  color: var(--chapter-accent-fg);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 18px;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
+}
+
+.cq-auth-brand-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--color-text);
+  line-height: 1.2;
+}
+
+.cq-auth-brand-univ {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.cq-auth-brand-lead {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-text-muted);
+  line-height: 1.6;
+}
+
+.cq-auth-points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.cq-auth-point {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  font-size: 14px;
+  color: var(--color-text);
+}
+
+.cq-auth-point-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: var(--chapter-accent-soft);
+  color: var(--chapter-accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.cq-auth-quote {
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--chapter-accent);
+}
+
+.cq-auth-quote p {
+  margin: 0 0 6px;
+  font-size: 14px;
+  color: var(--color-text);
+  line-height: 1.5;
+}
+
+.cq-auth-quote footer {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+/* 3 Active Clubs + 4th Coming Soon Strip */
+.cq-qcc-quad-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cq-qcc-slot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+}
+
+.cq-qcc-slot.is-soon {
+  border-style: dashed;
+  color: var(--color-text-muted);
+}
+
+.cq-qcc-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+  flex-shrink: 0;
+}
+
+/* 4-Char CAPTCHA Card */
+.cq-captcha-card {
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cq-captcha-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cq-captcha-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.cq-captcha-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cq-captcha-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.cq-captcha-icon-btn:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+}
+
+.cq-captcha-icon-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.cq-captcha-body {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cq-captcha-img-wrap {
+  width: 180px;
+  height: 56px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-strong);
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-surface);
+}
+
+.cq-captcha-img {
+  width: 180px;
+  height: 56px;
+  display: block;
+}
+
+.cq-captcha-placeholder {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.cq-captcha-input {
+  font-family: var(--font-mono);
+  letter-spacing: 0.25em;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+/* Right Form Panel */
+.cq-auth-main {
+  padding: var(--space-8);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-4);
+}
+
+.cq-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.cq-auth-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cq-auth-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.cq-auth-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.cq-auth-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.4;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.cq-auth-input.has-toggle {
+  padding-right: 44px;
+}
+
+.cq-auth-input:focus-visible {
+  outline: none;
+  border-color: var(--chapter-accent);
+  box-shadow: var(--focus-ring);
+}
+
+.cq-auth-input[aria-invalid="true"] {
+  border-color: var(--color-danger);
+}
+
+.cq-auth-eye-btn {
+  position: absolute;
+  right: 6px;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.cq-auth-eye-btn:hover {
+  background: var(--color-surface-2);
+  color: var(--color-text);
+}
+
+.cq-auth-eye-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.cq-auth-error {
+  font-size: 13px;
+  color: var(--color-danger);
+  font-weight: 500;
+  margin: 0;
+}
+
+.cq-auth-alert {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  line-height: 1.5;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border: 1px solid transparent;
+}
+
+.cq-auth-alert.is-danger {
+  background: var(--color-danger-soft);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.cq-auth-alert.is-warning {
+  background: var(--color-warning-soft);
+  border-color: var(--color-warning);
+  color: var(--color-text);
+}
+
+.cq-auth-alert.is-success {
+  background: var(--color-success-soft);
+  border-color: var(--color-success);
+  color: var(--color-text);
+}
+
+.cq-auth-alert.is-info {
+  background: var(--color-info-soft);
+  border-color: var(--color-info);
+  color: var(--color-text);
+}
+
+.cq-auth-row-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.cq-auth-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.cq-auth-checkbox input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--chapter-accent);
+  cursor: pointer;
+}
+
+.cq-auth-link-btn {
+  background: none;
+  border: none;
+  padding: 4px 2px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--chapter-accent);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cq-auth-link-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: 4px;
+}
+
+.cq-auth-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+/* Password Strength Meter */
+.cq-strength-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cq-strength-bars {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+
+.cq-strength-bar {
+  height: 5px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-hover);
+}
+
+.cq-strength-bar.is-danger { background: var(--color-danger); }
+.cq-strength-bar.is-warning { background: var(--color-warning); }
+.cq-strength-bar.is-info { background: var(--color-info); }
+.cq-strength-bar.is-success { background: var(--color-success); }
+
+.cq-strength-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+/* Turnstile Container */
+.cq-turnstile-box {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cq-turnstile-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: 13px;
+  color: var(--color-text-muted);
+  flex-wrap: wrap;
+}
+
+/* MFA & QR */
+.cq-mfa-qr-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+}
+
+.cq-mfa-qr-img {
+  width: 180px;
+  height: 180px;
+  background: #ffffff;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+}
+
+.cq-recovery-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.cq-recovery-code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  text-align: center;
+}
+
+/* Responsive Breakpoints (360, 768, 1280, 1920) */
+@media (max-width: 900px) {
+  .cq-auth-card {
+    grid-template-columns: 1fr;
+    max-width: 560px;
+  }
+
+  .cq-auth-brand {
+    padding: var(--space-4) var(--space-6);
+    border-right: none;
+    border-bottom: 1px solid var(--color-border);
+    gap: var(--space-2);
+  }
+
+  .cq-auth-brand-lead,
+  .cq-auth-points,
+  .cq-auth-quote {
+    display: none;
+  }
+
+  .cq-auth-main {
+    padding: var(--space-6);
+  }
+}
+
+@media (max-width: 520px) {
+  .cq-auth-page {
+    padding: var(--space-2);
+  }
+
+  .cq-auth-main {
+    padding: var(--space-4);
+  }
+
+  .cq-auth-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}

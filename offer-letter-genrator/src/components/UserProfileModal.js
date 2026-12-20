@@ -17,16 +17,16 @@ import Swal from 'sweetalert2';
 
 export default function UserProfileModal({
   isOpen = false,
-  onClose = () => {},
+  onClose = () => { },
   currentUser = null,
-  onUpdateAvatar = () => {},
+  onUpdateAvatar = () => { },
   userRole = 'ORGANIZER',
   activeOrg = 'AWS_SBG',
   clubConfig = {},
   appTheme = 'light',
-  onToggleTheme = () => {},
-  onLogout = () => {},
-  onNavigateView = () => {}
+  onToggleTheme = () => { },
+  onLogout = () => { },
+  onNavigateView = () => { }
 }) {
   const fileInputRef = useRef(null);
   const [isHoveringAvatar, setIsHoveringAvatar] = useState(false);
@@ -184,19 +184,19 @@ export default function UserProfileModal({
 
   return (
     <div className="profile-modal-overlay" onClick={onClose}>
-      <div 
-        className="profile-modal-card" 
+      <div
+        className="profile-modal-card"
         onClick={(e) => e.stopPropagation()}
         style={{ animation: 'modalSlideDown 0.25s cubic-bezier(0.16, 1, 0.3, 1)' }}
       >
-        
+
         {/* Hidden File Input */}
-        <input 
-          type="file" 
-          ref={fileInputRef} 
-          onChange={handlePhotoSelect} 
-          accept="image/*" 
-          style={{ display: 'none' }} 
+        <input
+          type="file"
+          ref={fileInputRef}
+          onChange={handlePhotoSelect}
+          accept="image/*"
+          style={{ display: 'none' }}
         />
 
         {/* Top Header Row */}
@@ -205,10 +205,10 @@ export default function UserProfileModal({
             <span className="profile-header-sub">ACCOUNT &amp; IDENTITY</span>
             <h3>Executive Profile</h3>
           </div>
-          <button 
-            type="button" 
-            className="btn-profile-close" 
-            onClick={onClose} 
+          <button
+            type="button"
+            className="btn-profile-close"
+            onClick={onClose}
             title="Close profile modal"
           >
             <X size={18} />
@@ -217,9 +217,9 @@ export default function UserProfileModal({
 
         {/* Hero Avatar & User Info Banner */}
         <div className="profile-hero-section">
-          
+
           {/* Avatar with Upload Hover Overlay */}
-          <div 
+          <div
             className="profile-avatar-wrapper"
             onMouseEnter={() => setIsHoveringAvatar(true)}
             onMouseLeave={() => setIsHoveringAvatar(false)}
@@ -228,7 +228,7 @@ export default function UserProfileModal({
             style={{ boxShadow: `0 0 0 3px #ffffff, 0 0 0 6px ${roleMeta.shadow}` }}
           >
             <img src={avatarSrc} alt={displayName} className="profile-hero-img" />
-            
+
             <div className={`avatar-upload-overlay ${isHoveringAvatar ? 'visible' : ''}`}>
               <Camera size={20} color="#ffffff" />
               <span>Change</span>
@@ -256,8 +256,8 @@ export default function UserProfileModal({
 
         {/* Photo Upload Actions Toolbar */}
         <div className="profile-photo-toolbar">
-          <button 
-            type="button" 
+          <button
+            type="button"
             className="btn-photo-action btn-upload-photo"
             onClick={() => fileInputRef.current?.click()}
           >
@@ -266,8 +266,8 @@ export default function UserProfileModal({
           </button>
 
           {currentUser?.avatar && (
-            <button 
-              type="button" 
+            <button
+              type="button"
               className="btn-photo-action btn-remove-photo"
               onClick={handleRemovePhoto}
               title="Remove custom photo and use default"
@@ -308,8 +308,8 @@ export default function UserProfileModal({
               {appTheme === 'dark' ? <Moon size={16} /> : <Sun size={16} />}
               <span>Interface Theme</span>
             </div>
-            <button 
-              type="button" 
+            <button
+              type="button"
               className="btn-theme-toggle-pill"
               onClick={onToggleTheme}
             >
@@ -319,21 +319,34 @@ export default function UserProfileModal({
         </div>
 
         {/* Footer Actions: Navigation & Logout */}
-        <div className="profile-modal-footer">
-          <button 
-            type="button" 
+        <div className="profile-modal-footer" style={{ flexWrap: 'wrap', gap: 8 }}>
+          <button
+            type="button"
             className="btn-profile-logout"
             onClick={() => {
               onClose();
-              onLogout();
+              onLogout(false);
             }}
           >
             <LogOut size={15} />
             <span>Sign Out Account</span>
           </button>
 
-          <button 
-            type="button" 
+          <button
+            type="button"
+            className="btn-profile-logout"
+            onClick={() => {
+              onClose();
+              onLogout(true);
+            }}
+            title="Revoke sessions across all browsers and devices"
+          >
+            <LogOut size={15} />
+            <span>Sign Out All Devices</span>
+          </button>
+
+          <button
+            type="button"
             className="btn-profile-done"
             onClick={onClose}
           >

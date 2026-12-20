@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Plus, Printer, MoreVertical, Trash2, RotateCcw, Check, SlidersHorizontal } from 'lucide-react';
+import html2pdf from 'html2pdf.js';
+import { Plus, Printer, Download, MoreVertical, Trash2, RotateCcw, Check, SlidersHorizontal } from 'lucide-react';
 import { Button, Card, Badge, Modal, FormField, DropdownMenu, EmptyState, useToast } from '../ui';
 import ApprovalStepper from './ApprovalStepper';
 
@@ -59,16 +60,95 @@ export default function SwagsTab({
     setQty(1);
   };
 
-  const handlePrintApprovedManifest = () => {
-    const approvedRows = state.swagAllotments.filter(a => {
+  const isSuperAdmin = ['admin', 'super_admin', 'master_admin'].includes(
+    String(currentUser?.role || currentUser?.roleType || '').trim().toLowerCase()
+  );
+
+  const getManifestRows = () => {
+    if (isSuperAdmin) {
+      return state.swagAllotments || [];
+    }
+    return (state.swagAllotments || []).filter(a => {
       const st4 = state.approvals.find(ap => ap.entity_type === 'swag_allotment' && ap.entity_id === a.id && ap.stage === 4);
       return st4?.status === 'approved' || a.approved;
     });
-    if (approvedRows.length === 0) {
-      addToast('No fully approved swag rows to print in manifest yet.', 'warning');
+  };
+
+  const handlePrintApprovedManifest = () => {
+    const rows = getManifestRows();
+    if (rows.length === 0) {
+      addToast(
+        isSuperAdmin ? 'No swag allotment rows to print yet.' : 'No fully approved swag rows to print in manifest yet.',
+        'warning'
+      );
       return;
     }
     window.print();
+  };
+
+  const handleDownloadSwagKitPdf = async () => {
+    const rows = getManifestRows();
+    if (rows.length === 0) {
+      addToast(
+        isSuperAdmin ? 'No swag allotment rows available to download yet.' : 'No fully approved swag rows to download yet.',
+        'warning'
+      );
+      return;
+    }
+
+    const esc = (val) => String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+    const rowsHtml = rows.map((row, idx) => {
+      const itemsText = (row.items || []).map(it => `${it.qty}x ${it.name}`).join(', ');
+      return `
+        <tr>
+          <td style="padding:8px;border:1px solid #cbd5e1;">${idx + 1}</td>
+          <td style="padding:8px;border:1px solid #cbd5e1;font-weight:600;">${esc(row.member_name)}</td>
+          <td style="padding:8px;border:1px solid #cbd5e1;">${esc(itemsText)}</td>
+          <td style="padding:8px;border:1px solid #cbd5e1;">${esc(row.remarks || '—')}</td>
+          <td style="padding:8px;border:1px solid #cbd5e1;">${row.claimed ? 'Claimed' : 'Pending Claim'}</td>
+        </tr>
+      `;
+    }).join('');
+
+    const container = document.createElement('div');
+    container.innerHTML = `
+      <div style="font-family:Inter,Arial,sans-serif;padding:24px;color:#0f172a;">
+        <h2 style="margin:0 0 4px;">Swag Allot Kit Manifest</h2>
+        <p style="margin:0 0 16px;font-size:12px;color:#475569;">
+          Generated on ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
+          ${isSuperAdmin ? ' • Super Admin Direct Export' : ' • Approved Rows'}
+        </p>
+        <table style="width:100%;border-collapse:collapse;font-size:12px;">
+          <thead>
+            <tr style="background:#f1f5f9;text-align:left;">
+              <th style="padding:8px;border:1px solid #cbd5e1;">#</th>
+              <th style="padding:8px;border:1px solid #cbd5e1;">Recipient</th>
+              <th style="padding:8px;border:1px solid #cbd5e1;">Allotted Swags</th>
+              <th style="padding:8px;border:1px solid #cbd5e1;">Remarks</th>
+              <th style="padding:8px;border:1px solid #cbd5e1;">Status</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+
+    try {
+      await html2pdf().set({
+        margin: 10,
+        filename: 'Swag_Allot_Kit_Manifest.pdf',
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2 },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      }).from(container).save();
+      addToast('Swag Allot Kit Manifest PDF downloaded', 'success');
+    } catch {
+      addToast('Failed to generate Swag Kit PDF', 'danger');
+    }
   };
 
   return (
@@ -104,7 +184,10 @@ export default function SwagsTab({
           ]}
         />
 
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Button variant="secondary" size="sm" onClick={handleDownloadSwagKitPdf}>
+            <Download size={14} /> Download Swag Kit PDF
+          </Button>
           <Button variant="secondary" size="sm" onClick={handlePrintApprovedManifest}>
             <Printer size={14} /> Print Manifest PDF
           </Button>

@@ -1,5 +1,5 @@
 /**
- * The Club Query - News & AI Event Intelligence Service
+ * Quad Campus Club (QCC) - News & AI Event Intelligence Service
  * Provides live tech news feeds for AWS, Google/GDGoC, and Open-Source AI,
  * plus AI-powered unique event idea generation for campus club chapters.
  */

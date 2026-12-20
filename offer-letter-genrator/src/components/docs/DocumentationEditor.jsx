@@ -405,7 +405,8 @@ export default function DocumentationEditor({
       }
     });
     return items;
-  }, [editor, saveState]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor]);
 
   if (engineType === DOC_ENGINE_TYPES.ONLYOFFICE) {
     return <OnlyOfficePanel documentRecord={activeDoc} currentUser={currentUser} />;

@@ -1,3 +1,4 @@
+import { APP_NAME } from '../config/brand';
 import React, { useRef, useState } from 'react';
 import { CLUB_CONFIGS } from '../data/teamData';
 
@@ -125,7 +126,7 @@ export default function BrandingSettings({
         <div className="branding-hero-content">
           <div className="branding-top-badges">
             <span className={`branding-badge ${getChipClass()}`}>
-              {isSuperAdmin ? 'SUPER ADMIN • CAMPUS CORE LINK CLUB BRANDING SUITE' : `${activeClub.shortName} • BRAND ASSET MANAGEMENT`}
+              {isSuperAdmin ? `SUPER ADMIN • ${APP_NAME.toUpperCase()} BRANDING SUITE` : `${activeClub.shortName} • BRAND ASSET MANAGEMENT`}
             </span>
             {dbSaveStatus && (
               <span className="db-save-toast">

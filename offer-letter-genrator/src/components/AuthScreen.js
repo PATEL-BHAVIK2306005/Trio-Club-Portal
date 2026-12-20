@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { CLUB_CONFIGS } from '../data/teamData';
-import { registerSupabaseUser } from '../services/supabaseService';
 import { supabase } from '../lib/supabaseClient';
 import Swal from 'sweetalert2';
 
