@@ -11,6 +11,45 @@ export const CHAPTER_OPTIONS = [
 
 const LOCKOUT_MAX_ATTEMPTS = 5;
 const LOCKOUT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const MFA_TRUST_KEY = 'qcc_mfa_trust';
+const MFA_TRUST_DURATION_MS = 3 * 60 * 60 * 1000; // 3 hours
+
+export function markMfaTrusted(userId) {
+  if (!userId || typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(MFA_TRUST_KEY, JSON.stringify({
+      userId,
+      trustedUntil: Date.now() + MFA_TRUST_DURATION_MS
+    }));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function isMfaRecentlyTrusted(userId) {
+  if (!userId || typeof window === 'undefined') return false;
+  try {
+    const raw = localStorage.getItem(MFA_TRUST_KEY);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    if (parsed?.userId === userId && Number(parsed?.trustedUntil) > Date.now()) {
+      return true;
+    }
+    localStorage.removeItem(MFA_TRUST_KEY);
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export function clearMfaTrust() {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem(MFA_TRUST_KEY);
+  } catch {
+    // ignore
+  }
+}
 
 // In-memory rate-limit tracker (complements Supabase server-side rate limiting; never stored in localStorage)
 const memoryAttemptTracker = new Map();
@@ -120,7 +159,7 @@ export async function fetchUserProfile(userId) {
   return data;
 }
 
-export async function checkMfaRequirement(role) {
+export async function checkMfaRequirement(role, userId = null) {
   const privileged = isPrivilegedRole(role);
   try {
     const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -131,14 +170,14 @@ export async function checkMfaRequirement(role) {
       if (verifiedTotp.length === 0) {
         return { mfaStep: 'enroll', factorId: null };
       }
-      if (aalData?.currentLevel !== 'aal2') {
-        return { mfaStep: 'challenge', factorId: verifiedTotp[0].id };
+      if (aalData?.currentLevel === 'aal2' || (userId && isMfaRecentlyTrusted(userId))) {
+        return { mfaStep: null, factorId: verifiedTotp[0].id };
       }
-      return { mfaStep: null, factorId: verifiedTotp[0].id };
+      return { mfaStep: 'challenge', factorId: verifiedTotp[0].id };
     }
 
     // Optional 2FA for non-privileged roles if they already enrolled a factor
-    if (verifiedTotp.length > 0 && aalData?.currentLevel !== 'aal2') {
+    if (verifiedTotp.length > 0 && aalData?.currentLevel !== 'aal2' && !(userId && isMfaRecentlyTrusted(userId))) {
       return { mfaStep: 'challenge', factorId: verifiedTotp[0].id };
     }
 
@@ -289,7 +328,7 @@ export async function signInWithSupabase({ identifier, password, captchaToken })
     };
   }
 
-  const mfa = await checkMfaRequirement(profile.role);
+  const mfa = await checkMfaRequirement(profile.role, data.user.id);
 
   return {
     ok: true,
@@ -411,10 +450,12 @@ export async function verifyTotpCode({ factorId, code }) {
 }
 
 export async function signOutCurrentDevice() {
+  clearMfaTrust();
   await supabase.auth.signOut({ scope: 'local' });
 }
 
 export async function signOutAllDevices() {
+  clearMfaTrust();
   await supabase.auth.signOut({ scope: 'global' });
 }
 

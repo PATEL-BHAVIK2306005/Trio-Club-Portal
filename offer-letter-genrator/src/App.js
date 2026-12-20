@@ -101,9 +101,32 @@ const safeLocalStorageSet = (key, value) => {
   }
 };
 
+const ROLE_ROUTE_SLUG = {
+  admin: 'super_admin',
+  super_admin: 'super_admin',
+  co_lead: 'co_lead',
+  treasurer: 'treasurer',
+  legal_doc: 'legal_doc',
+  developer: 'developer',
+  faculty_advisor: 'faculty_advisor',
+  media_creative: 'media_creative',
+  member: 'member'
+};
+
+function getRoleRouteSlug(role) {
+  const key = String(role || 'member').trim().toLowerCase();
+  return ROLE_ROUTE_SLUG[key] || 'member';
+}
+
 function App() {
-  // Navigation View State: 'dashboard' | 'letter_studio' | 'certificate_studio' | 'team_management' | 'branding'
-  const [currentView, setCurrentView] = useState('dashboard');
+  // Navigation View State: initialized from ?tab=... so /super_admin?tab=... deep links work
+  const [currentView, setCurrentView] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const tab = new URLSearchParams(window.location.search).get('tab');
+      if (tab) return tab;
+    }
+    return 'dashboard';
+  });
   const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState(false);
   const [isAuditLogOpen, setIsAuditLogOpen] = useState(false);
   const [isEventCheckInOpen, setIsEventCheckInOpen] = useState(false);
@@ -149,7 +172,7 @@ function App() {
         if (sessionUser && authRouteInfo.initialView === 'signin') {
           const profile = await fetchUserProfile(sessionUser.id);
           if (profile && String(profile.status).toLowerCase() === 'active') {
-            const mfa = await checkMfaRequirement(profile.role);
+            const mfa = await checkMfaRequirement(profile.role, sessionUser.id);
             if (!mfa.mfaStep && mounted) {
               const appUser = buildAppUserFromProfile(profile);
               setCurrentUser(appUser);
@@ -177,6 +200,19 @@ function App() {
       sub?.subscription?.unsubscribe();
     };
   }, [authRouteInfo.initialView]);
+
+  // Sync authenticated role path & active tab in URL: /super_admin?tab=<currentView>
+  useEffect(() => {
+    if (!currentUser || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('verify') || params.get('letter') || window.location.pathname === '/verify') return;
+    const roleSlug = getRoleRouteSlug(currentUser.role);
+    const desiredPath = `/${roleSlug}`;
+    const desiredSearch = `?tab=${encodeURIComponent(currentView)}`;
+    if (window.location.pathname !== desiredPath || window.location.search !== desiredSearch) {
+      window.history.replaceState(null, '', `${desiredPath}${desiredSearch}`);
+    }
+  }, [currentUser, currentView]);
 
   // 30-minute idle timeout for privileged roles
   useEffect(() => {
@@ -953,6 +989,9 @@ function App() {
       await signOutCurrentDevice();
     }
     setCurrentUser(null);
+    if (typeof window !== 'undefined') {
+      window.history.replaceState(null, '', '/');
+    }
   };
 
   const handleSwitchOrg = (newOrg) => {

@@ -14,6 +14,7 @@ import {
   CHAPTER_OPTIONS,
   buildAppUserFromProfile,
   checkMfaRequirement,
+  markMfaTrusted,
   signOutCurrentDevice
 } from './authService';
 
@@ -81,7 +82,8 @@ export default function AuthPortal({
 
   const handleMfaComplete = async () => {
     if (!pendingAuth?.profile) return;
-    const check = await checkMfaRequirement(pendingAuth.profile.role);
+    markMfaTrusted(pendingAuth.profile.id);
+    const check = await checkMfaRequirement(pendingAuth.profile.role, pendingAuth.profile.id);
     if (!check.mfaStep) {
       const profile = pendingAuth.profile;
       setPendingAuth(null);

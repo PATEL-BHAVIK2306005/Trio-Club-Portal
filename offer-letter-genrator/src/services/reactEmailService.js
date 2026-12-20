@@ -7,36 +7,97 @@ export const EMAILJS_CONFIG_KEY = 'offer_gen_emailjs_config';
 export const SMTP_MASTER_CONFIG_KEY = 'offer_gen_smtp_master_config';
 
 export function getMasterSmtpConfig() {
-  return {
-    awsEmail: 'aws.itmbu@gmail.com',
-    technoEmail: 'technolabclub25@gmail.com',
-    gdgocEmail: 'gdgoc.itmbu@gmail.com',
-    globalDefaultEmail: 'aws.itmbu@gmail.com',
+  const base = {
+    awsEmail: 'bhavik.itmbu@gmail.com',
+    technoEmail: 'bhavik.itmbu@gmail.com',
+    gdgocEmail: 'bhavik.itmbu@gmail.com',
+    globalDefaultEmail: 'bhavik.itmbu@gmail.com',
     serviceId: process.env.REACT_APP_EMAILJS_SERVICE_ID || '',
     templateId: process.env.REACT_APP_EMAILJS_TEMPLATE_ID || '',
     publicKey: process.env.REACT_APP_EMAILJS_PUBLIC_KEY || ''
   };
+  try {
+    const saved = localStorage.getItem(SMTP_MASTER_CONFIG_KEY);
+    if (saved) return { ...base, ...JSON.parse(saved) };
+  } catch (e) {}
+  return base;
 }
 
 export async function saveMasterSmtpConfig(cfg) {
-  // Non-secret EmailJS / sender address metadata only (SMTP passwords live in server env vars)
+  // Non-secret sender address & EmailJS metadata only (SMTP passwords live strictly in server env vars)
   const sanitized = {
-    awsEmail: cfg?.awsEmail || 'aws.itmbu@gmail.com',
-    technoEmail: cfg?.technoEmail || 'technolabclub25@gmail.com',
-    gdgocEmail: cfg?.gdgocEmail || 'gdgoc.itmbu@gmail.com',
-    globalDefaultEmail: cfg?.globalDefaultEmail || 'aws.itmbu@gmail.com'
+    awsEmail: cfg?.awsEmail || 'bhavik.itmbu@gmail.com',
+    technoEmail: cfg?.technoEmail || 'bhavik.itmbu@gmail.com',
+    gdgocEmail: cfg?.gdgocEmail || 'bhavik.itmbu@gmail.com',
+    globalDefaultEmail: cfg?.globalDefaultEmail || 'bhavik.itmbu@gmail.com',
+    serviceId: cfg?.serviceId || process.env.REACT_APP_EMAILJS_SERVICE_ID || '',
+    templateId: cfg?.templateId || process.env.REACT_APP_EMAILJS_TEMPLATE_ID || '',
+    publicKey: cfg?.publicKey || process.env.REACT_APP_EMAILJS_PUBLIC_KEY || ''
   };
   try {
     localStorage.setItem(SMTP_MASTER_CONFIG_KEY, JSON.stringify(sanitized));
   } catch (e) {}
+
+  try {
+    await supabase
+      .from('brandings')
+      .upsert(
+        {
+          organization: 'GLOBAL_SMTP_CONFIG',
+          config: sanitized,
+          updated_at: new Date().toISOString()
+        },
+        { onConflict: 'organization' }
+      );
+  } catch (e) {
+    console.warn('[Supabase SMTP Sync Notice]:', e?.message || e);
+  }
+  return sanitized;
 }
 
 export async function fetchMasterSmtpConfigFromSupabase() {
+  try {
+    const { data, error } = await supabase
+      .from('brandings')
+      .select('config')
+      .eq('organization', 'GLOBAL_SMTP_CONFIG')
+      .maybeSingle();
+
+    if (!error && data?.config) {
+      const merged = { ...getMasterSmtpConfig(), ...data.config };
+      try {
+        localStorage.setItem(SMTP_MASTER_CONFIG_KEY, JSON.stringify(merged));
+      } catch (e) {}
+      return merged;
+    }
+  } catch (e) {
+    console.warn('[Supabase SMTP Fetch Notice]:', e?.message || e);
+  }
   return getMasterSmtpConfig();
 }
 
-export function subscribeToSmtpConfigRealtime() {
-  return null;
+export function subscribeToSmtpConfigRealtime(onUpdate) {
+  try {
+    const channel = supabase
+      .channel(`realtime_smtp_cfg_${Date.now()}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'brandings', filter: 'organization=eq.GLOBAL_SMTP_CONFIG' },
+        (payload) => {
+          if (payload?.new?.config) {
+            const merged = { ...getMasterSmtpConfig(), ...payload.new.config };
+            try {
+              localStorage.setItem(SMTP_MASTER_CONFIG_KEY, JSON.stringify(merged));
+            } catch (e) {}
+            onUpdate?.(merged);
+          }
+        }
+      )
+      .subscribe();
+    return channel;
+  } catch {
+    return null;
+  }
 }
 
 export function getEmailConfig() {
@@ -100,12 +161,9 @@ export async function sendDirectReactEmail({
 
   // 1. Try Backend / Vercel Serverless Nodemailer SMTP with Dedicated Chapter App Password & PDF Attachment
   try {
-    const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
     let apiEndpoint = '/api/send-offer-letter';
     if (process.env.REACT_APP_API_URL && !process.env.REACT_APP_API_URL.includes('localhost')) {
       apiEndpoint = `${process.env.REACT_APP_API_URL}/send-offer-letter`;
-    } else if (isLocalhost) {
-      apiEndpoint = 'http://localhost:5000/api/send-offer-letter';
     }
 
     const { data: sessionData } = await supabase.auth.getSession();
