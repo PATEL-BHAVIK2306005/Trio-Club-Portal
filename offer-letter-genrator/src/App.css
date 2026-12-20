@@ -3029,6 +3029,36 @@ body {
   border-color: #fecaca;
 }
 
+/* Global Non-Blocking Compact SweetAlert2 Toasts (no dark backdrop belt, never blocks clicks) */
+.swal2-container.swal2-toast-shown {
+  background: transparent !important;
+  pointer-events: none !important;
+  backdrop-filter: none !important;
+}
+
+.swal2-container.swal2-toast-shown .swal2-popup.swal2-toast {
+  pointer-events: auto !important;
+  font-size: 12.5px !important;
+  padding: 8px 14px !important;
+  border-radius: 10px !important;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14) !important;
+  border: 1px solid var(--color-border, #e2e8f0) !important;
+  max-width: 280px !important;
+  width: auto !important;
+}
+
+.swal2-container.swal2-toast-shown .swal2-popup.swal2-toast .swal2-title {
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  margin: 0 0 0 6px !important;
+}
+
+.swal2-container.swal2-toast-shown .swal2-popup.swal2-toast .swal2-icon {
+  width: 20px !important;
+  height: 20px !important;
+  margin: 0 !important;
+}
+
 /* Compact Non-Blocking SweetAlert Toast */
 .cq-compact-swal-toast {
   font-size: 12.5px !important;

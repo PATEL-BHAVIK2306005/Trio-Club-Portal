@@ -1002,25 +1002,15 @@ function App() {
     }
   };
 
-  // Save Letterhead Config handler
-  const handleSaveLetterConfig = (orgKey = activeOrg) => {
+  // Save Letterhead Config handler (silent = true on 1s autosave, false on manual Save)
+  const handleSaveLetterConfig = (orgKey = activeOrg, silent = false) => {
     const configToSave = orgKey === 'AWS_SBG' ? awsLetterConfig : (orgKey === 'TECHNO_LAB' ? technoLetterConfig : gdgocLetterConfig);
     safeLocalStorageSet(`letter_config_${orgKey.toLowerCase()}`, JSON.stringify(configToSave));
-    handleSaveBrandingToDatabase(orgKey);
-    Swal.fire({
-      toast: true,
-      position: 'top-end',
-      icon: 'success',
-      title: `${CLUB_CONFIGS[orgKey]?.shortName || orgKey} Letterhead configuration saved!`,
-      timer: 2500,
-      showConfirmButton: false,
-      background: '#101626',
-      color: '#f8fafc'
-    });
+    handleSaveBrandingToDatabase(orgKey, silent);
   };
 
   // Save Branding Assets and Signatures to Database
-  const handleSaveBrandingToDatabase = async (targetOrg = activeOrg) => {
+  const handleSaveBrandingToDatabase = async (targetOrg = activeOrg, silent = false) => {
     setIsSavingToDb(true);
     setDbSaveStatus('⏳ Syncing to Cloud Database...');
 
@@ -1110,20 +1100,22 @@ function App() {
       setLastSyncTime(new Date());
       setTimeout(() => setDbSaveStatus(''), 4000);
 
-      Swal.fire({
-        toast: true,
-        position: 'bottom-end',
-        showConfirmButton: false,
-        timer: 1600,
-        timerProgressBar: false,
-        title: `Saved (${targetOrg})`,
-        icon: 'success',
-        width: 'auto',
-        padding: '8px 14px',
-        customClass: { popup: 'cq-compact-swal-toast' },
-        background: appTheme === 'dark' ? '#111827' : '#ffffff',
-        color: appTheme === 'dark' ? '#f8fafc' : '#0f172a'
-      });
+      if (!silent) {
+        Swal.fire({
+          toast: true,
+          position: 'bottom-end',
+          showConfirmButton: false,
+          timer: 1600,
+          timerProgressBar: false,
+          title: `Saved (${targetOrg})`,
+          icon: 'success',
+          width: 'auto',
+          padding: '8px 14px',
+          customClass: { popup: 'cq-compact-swal-toast' },
+          background: appTheme === 'dark' ? '#111827' : '#ffffff',
+          color: appTheme === 'dark' ? '#f8fafc' : '#0f172a'
+        });
+      }
     } catch (err) {
       console.error('Failed to sync branding:', err);
       setDbSaveStatus('✓ Saved locally in browser storage');
@@ -1898,7 +1890,7 @@ function App() {
                     setGdgocLetterConfig(prev => ({ ...prev, [key]: value }));
                   }
                 }}
-                onSaveConfig={() => handleSaveLetterConfig(activeOrg)}
+                onSaveConfig={(silent) => handleSaveLetterConfig(activeOrg, silent)}
                 itmbuLogo={itmbuLogo}
                 onUploadItmbuLogo={setItmbuLogo}
                 clubLogo={activeClubLogo}

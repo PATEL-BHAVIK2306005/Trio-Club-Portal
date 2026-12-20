@@ -86,7 +86,7 @@ export default function LetterStudioShell({
     setSaveStatus('Saving...');
     if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
     autosaveTimerRef.current = setTimeout(() => {
-      if (onSaveConfig) onSaveConfig();
+      if (onSaveConfig) onSaveConfig(true);
       setSaveStatus('Saved just now');
     }, 1000);
     return () => {
@@ -97,7 +97,7 @@ export default function LetterStudioShell({
 
   const handleManualSave = () => {
     if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
-    if (onSaveConfig) onSaveConfig();
+    if (onSaveConfig) onSaveConfig(false);
     setSaveStatus('Saved just now');
   };
 
