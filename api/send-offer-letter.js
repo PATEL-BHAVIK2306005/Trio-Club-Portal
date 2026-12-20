@@ -144,24 +144,21 @@ module.exports = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Valid recipient email is required.' });
     }
 
-    const defaultSmtpUser = (process.env.SMTP_USER || process.env.EMAIL_USER || 'bhavik.itmbu@gmail.com').trim();
-    const defaultSmtpPass = String(process.env.SMTP_PASS || process.env.EMAIL_PASS || '').replace(/\s+/g, '');
-
     let authUser = '';
     let authPass = '';
 
     if (clubId === 'AWS_SBG') {
-      authUser = (process.env.AWS_EMAIL_USER || defaultSmtpUser).trim();
-      authPass = String(process.env.AWS_EMAIL_PASS || defaultSmtpPass).replace(/\s+/g, '');
+      authUser = (process.env.AWS_EMAIL_USER || '').trim();
+      authPass = String(process.env.AWS_EMAIL_PASS || '').replace(/\s+/g, '');
     } else if (clubId === 'TECHNO_LAB') {
-      authUser = (process.env.TECHNO_EMAIL_USER || defaultSmtpUser).trim();
-      authPass = String(process.env.TECHNO_EMAIL_PASS || defaultSmtpPass).replace(/\s+/g, '');
+      authUser = (process.env.TECHNO_EMAIL_USER || '').trim();
+      authPass = String(process.env.TECHNO_EMAIL_PASS || '').replace(/\s+/g, '');
     } else if (clubId === 'GDGOC') {
-      authUser = (process.env.GDGOC_EMAIL_USER || defaultSmtpUser).trim();
-      authPass = String(process.env.GDGOC_EMAIL_PASS || defaultSmtpPass).replace(/\s+/g, '');
+      authUser = (process.env.GDGOC_EMAIL_USER || '').trim();
+      authPass = String(process.env.GDGOC_EMAIL_PASS || '').replace(/\s+/g, '');
     } else {
-      authUser = (process.env.AWS_EMAIL_USER || defaultSmtpUser).trim();
-      authPass = String(process.env.AWS_EMAIL_PASS || defaultSmtpPass).replace(/\s+/g, '');
+      authUser = (process.env.AWS_EMAIL_USER || process.env.EMAIL_USER || '').trim();
+      authPass = String(process.env.AWS_EMAIL_PASS || process.env.EMAIL_PASS || '').replace(/\s+/g, '');
     }
 
     if (!authUser || !authPass) {
