@@ -233,7 +233,7 @@ export default function CertifierEmailModal({
                   ? `Your tenure as <strong>${member.designation || member.roleType}</strong> in <strong>${member.department || 'Core Team'}</strong> (${activeClub.name}) stands concluded effective <strong>${issueDate}</strong>.`
                   : isAWS
                     ? `You have been officially appointed as <strong>${member.designation || member.roleType}</strong> in <strong>${member.department || 'Core Team'}</strong> at <strong>${activeClub.name}</strong> for <strong>${tenure}</strong>. Get ready to lead cloud workshops, AWS labs, and campus hackathons.`
-                    : `You have been officially appointed as <strong>${member.designation || member.roleType}</strong> in <strong>${member.department || 'Core Team'}</strong> at <strong>${activeClub.name}</strong> for <strong>${tenure}</strong>. Get ready to drive robotics, hardware prototyping, and R&amp;D innovation.`}
+                    : `You have been officially appointed as <strong>${member.designation || member.roleType}</strong> in <strong>${member.department || 'Core Team'}</strong> at <strong>${activeClub.name}</strong> for <strong>${tenure}</strong>. Get ready to drive software engineering, technical workshops, and campus innovation.`}
               </p>
               ${customGreetingNote ? `
               <div style="background:#f8fafc;border-left:4px solid ${activeClub.primaryColor || '#0284c7'};padding:12px 14px;margin-bottom:18px;font-size:13.5px;color:#1e293b;">

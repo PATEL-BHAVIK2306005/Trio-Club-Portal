@@ -59,7 +59,7 @@ export default function OfficialJoiningLetter({
         <div className={`letter-top-accent ${isAWS ? 'accent-aws' : (activeClub.id === 'TECHNO_LAB' ? 'accent-techno' : 'accent-gdgoc')}`} style={{ background: activeClub.primaryColor }}></div>
 
         {/* Official Geometric Chapter Banner (GDGoC, AWS SBG, Techno Lab) */}
-        <ChapterBanner clubId={activeClub.id} variant={config.bannerVariant} />
+        <ChapterBanner clubId={activeClub.id} variant={config.bannerVariant} clubLogo={clubLogo} />
 
         {/* Colorful Background Club Watermark */}
         <div className={`letter-watermark-overlay ${isAWS ? 'watermark-theme-aws' : (activeClub.id === 'TECHNO_LAB' ? 'watermark-theme-techno' : 'watermark-theme-gdgoc')}`} aria-hidden="true">

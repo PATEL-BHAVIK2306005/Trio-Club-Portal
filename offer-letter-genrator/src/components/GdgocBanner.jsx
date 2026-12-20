@@ -22,7 +22,7 @@ export const CHAPTER_BANNER_PRESETS = {
   },
   TECHNO_LAB: {
     title: 'Techno Lab',
-    subtitle: 'Innovation & Robotics Hub • ITM (SLS) Baroda University',
+    subtitle: 'Techno+Techies Community • ITM (SLS) Baroda University',
     defaultVariant: 'cyan',
     variants: {
       cyan: { id: 'cyan', label: 'Techno Cyan', bg: '#CFFAFE', accent: '#06B6D4', dot: '#0E7490', ink: '#0F172A', sub: '#164E63' },
@@ -166,7 +166,7 @@ export const buildGdgocEmailBannerHtml = (variant = 'yellow') =>
 /**
  * Distinct Official Header Banner per Chapter (AWS SBG, Techno Lab, GDGoC) for Letter Studio & Preview.
  */
-export default function ChapterBanner({ clubId = 'GDGOC', variant }) {
+export default function ChapterBanner({ clubId = 'GDGOC', variant, clubLogo = null }) {
   const { title, subtitle, theme: t } = getChapterBannerPalette(clubId, variant);
 
   if (clubId === 'AWS_SBG') {
@@ -244,11 +244,30 @@ export default function ChapterBanner({ clubId = 'GDGOC', variant }) {
           </div>
         </div>
 
-        <svg width="64" height="64" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-          <polygon points="40,10 66,25 66,55 40,70 14,55 14,25" fill={t.accent} stroke={t.ink} strokeWidth="1.6" />
-          <circle cx="40" cy="40" r="11" fill={t.bg} stroke={t.ink} strokeWidth="1.6" />
-          <circle cx="40" cy="40" r="4" fill={t.dot} />
-        </svg>
+        {clubLogo ? (
+          <img
+            src={clubLogo}
+            alt="Techno Lab Logo"
+            style={{ height: 56, maxWidth: 110, objectFit: 'contain', borderRadius: 8 }}
+          />
+        ) : (
+          <div
+            style={{
+              padding: '8px 14px',
+              borderRadius: 10,
+              background: t.accent,
+              border: `1.5px solid ${t.ink}`,
+              color: t.ink,
+              fontWeight: 900,
+              fontSize: 13,
+              letterSpacing: '0.5px',
+              textAlign: 'center',
+              lineHeight: 1.2
+            }}
+          >
+            TECHNO<br />LAB
+          </div>
+        )}
       </div>
     );
   }
