@@ -15,6 +15,7 @@ export default function MfaChallenge({ factorId, email = '', onVerified, onSignO
   const [verifying, setVerifying] = useState(false);
   const [sendingOtp, setSendingOtp] = useState(false);
   const [otpSent, setOtpSent] = useState(false);
+  const [otpToken, setOtpToken] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
 
   useEffect(() => {
@@ -35,6 +36,7 @@ export default function MfaChallenge({ factorId, email = '', onVerified, onSignO
         setError(res.error);
         return;
       }
+      setOtpToken(res.otpToken || '');
       setOtpSent(true);
       setResendCooldown(30);
       setInfoMsg(`6-digit verification code sent to ${email}.`);
@@ -55,7 +57,7 @@ export default function MfaChallenge({ factorId, email = '', onVerified, onSignO
     setVerifying(true);
     try {
       const res = method === 'email'
-        ? await verifyEmailTwoFactorOtp({ email, code: clean })
+        ? await verifyEmailTwoFactorOtp({ otpToken, code: clean })
         : await verifyTotpCode({ factorId, code: clean });
 
       if (!res.ok) {

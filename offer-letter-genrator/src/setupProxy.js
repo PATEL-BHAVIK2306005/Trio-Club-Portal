@@ -2,6 +2,8 @@ const captchaNew = require('../../api/captcha/new');
 const captchaVerify = require('../../api/captcha/verify');
 const captchaAudio = require('../../api/captcha/audio');
 const sendOfferLetter = require('../../api/send-offer-letter');
+const sendEmailOtp = require('../../api/auth/send-otp');
+const verifyEmailOtp = require('../../api/auth/verify-otp');
 
 function parseJsonBody(req) {
   return new Promise((resolve) => {
@@ -35,5 +37,13 @@ module.exports = function setupProxy(app) {
   app.post('/api/send-offer-letter', async (req, res) => {
     req.body = await parseJsonBody(req);
     return sendOfferLetter(req, res);
+  });
+  app.post('/api/auth/send-otp', async (req, res) => {
+    req.body = await parseJsonBody(req);
+    return sendEmailOtp(req, res);
+  });
+  app.post('/api/auth/verify-otp', async (req, res) => {
+    req.body = await parseJsonBody(req);
+    return verifyEmailOtp(req, res);
   });
 };

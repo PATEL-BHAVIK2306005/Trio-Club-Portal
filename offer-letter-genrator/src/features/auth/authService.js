@@ -454,28 +454,48 @@ export async function sendEmailTwoFactorOtp(email) {
   if (!cleanEmail) {
     return { ok: false, error: 'No verified email address found for this account.' };
   }
-  const { error } = await supabase.auth.signInWithOtp({
-    email: cleanEmail,
-    options: { shouldCreateUser: false }
-  });
-  if (error) {
-    return { ok: false, error: error.message || 'Unable to send 6-digit email OTP.' };
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData?.session?.access_token;
+    const res = await fetch('/api/auth/send-otp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {})
+      },
+      body: JSON.stringify({ email: cleanEmail })
+    });
+    const json = await res.json();
+    if (!res.ok || !json?.ok) {
+      return { ok: false, error: json?.error || 'Unable to send 6-digit email OTP via SMTP.' };
+    }
+    return { ok: true, otpToken: json.otpToken };
+  } catch {
+    return { ok: false, error: 'Unable to reach SMTP OTP service.' };
   }
-  return { ok: true };
 }
 
-export async function verifyEmailTwoFactorOtp({ email, code }) {
-  const cleanEmail = String(email || '').trim().toLowerCase();
+export async function verifyEmailTwoFactorOtp({ otpToken, code }) {
   const cleanCode = String(code || '').replace(/\s+/g, '');
-  const { error } = await supabase.auth.verifyOtp({
-    email: cleanEmail,
-    token: cleanCode,
-    type: 'email'
-  });
-  if (error) {
-    return { ok: false, error: 'Invalid or expired 6-digit email OTP. Please try again.' };
+  try {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const accessToken = sessionData?.session?.access_token;
+    const res = await fetch('/api/auth/verify-otp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {})
+      },
+      body: JSON.stringify({ otpToken, code: cleanCode })
+    });
+    const json = await res.json();
+    if (!res.ok || !json?.ok) {
+      return { ok: false, error: json?.error || 'Invalid or expired 6-digit email OTP.' };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Unable to verify 6-digit email OTP.' };
   }
-  return { ok: true };
 }
 
 export async function signOutCurrentDevice() {
