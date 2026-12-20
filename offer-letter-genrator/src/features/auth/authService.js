@@ -159,32 +159,9 @@ export async function fetchUserProfile(userId) {
   return data;
 }
 
-export async function checkMfaRequirement(role, userId = null) {
-  const privileged = isPrivilegedRole(role);
-  try {
-    const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    const { data: factorsData } = await supabase.auth.mfa.listFactors();
-    const verifiedTotp = (factorsData?.totp || []).filter((f) => f.status === 'verified');
-
-    if (privileged) {
-      if (verifiedTotp.length === 0) {
-        return { mfaStep: 'enroll', factorId: null };
-      }
-      if (aalData?.currentLevel === 'aal2' || (userId && isMfaRecentlyTrusted(userId))) {
-        return { mfaStep: null, factorId: verifiedTotp[0].id };
-      }
-      return { mfaStep: 'challenge', factorId: verifiedTotp[0].id };
-    }
-
-    // Optional 2FA for non-privileged roles if they already enrolled a factor
-    if (verifiedTotp.length > 0 && aalData?.currentLevel !== 'aal2' && !(userId && isMfaRecentlyTrusted(userId))) {
-      return { mfaStep: 'challenge', factorId: verifiedTotp[0].id };
-    }
-
-    return { mfaStep: null, factorId: null };
-  } catch {
-    return privileged ? { mfaStep: 'enroll', factorId: null } : { mfaStep: null, factorId: null };
-  }
+export async function checkMfaRequirement() {
+  // 2FA gate disabled per project configuration — sign-in proceeds directly after Supabase Auth + profiles verification
+  return { mfaStep: null, factorId: null };
 }
 
 /**

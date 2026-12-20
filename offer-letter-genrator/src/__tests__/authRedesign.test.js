@@ -142,7 +142,7 @@ describe('Area 9: Auth Redesign Security & Flows', () => {
     expect(supabase.auth.signOut).toHaveBeenCalled();
   });
 
-  test('MFA is required for privileged roles (admin, treasurer)', async () => {
+  test('privileged roles (admin, treasurer) sign in directly when 2FA gate is disabled', async () => {
     supabase.auth.signInWithPassword.mockResolvedValue({
       data: { user: { id: 'u-admin', email: 'admin@itmbu.ac.in' }, session: {} },
       error: null
@@ -155,12 +155,10 @@ describe('Area 9: Auth Redesign Security & Flows', () => {
       status: 'active',
       chapter_code: 'AWS_SBG'
     });
-    supabase.auth.mfa.getAuthenticatorAssuranceLevel.mockResolvedValue({ data: { currentLevel: 'aal1' } });
-    supabase.auth.mfa.listFactors.mockResolvedValue({ data: { totp: [] } });
 
     const resAdmin = await signInWithSupabase({ identifier: 'admin@itmbu.ac.in', password: 'Password!123' });
     expect(resAdmin.ok).toBe(true);
-    expect(resAdmin.mfaStep).toBe('enroll');
+    expect(resAdmin.mfaStep).toBeNull();
 
     mockProfileQuery({
       id: 'u-treas',
@@ -170,14 +168,10 @@ describe('Area 9: Auth Redesign Security & Flows', () => {
       status: 'active',
       chapter_code: 'AWS_SBG'
     });
-    supabase.auth.mfa.listFactors.mockResolvedValue({
-      data: { totp: [{ id: 'fac-1', status: 'verified' }] }
-    });
 
     const resTreasurer = await signInWithSupabase({ identifier: 'treas@itmbu.ac.in', password: 'Password!123' });
     expect(resTreasurer.ok).toBe(true);
-    expect(resTreasurer.mfaStep).toBe('challenge');
-    expect(resTreasurer.factorId).toBe('fac-1');
+    expect(resTreasurer.mfaStep).toBeNull();
   });
 
   test('Request Access does not allow role selection and never sends a privileged role', async () => {
