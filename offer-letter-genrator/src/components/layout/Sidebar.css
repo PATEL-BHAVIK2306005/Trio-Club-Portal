@@ -29,8 +29,8 @@
 }
 
 .donezo-theme-root .donezo-view-content-area {
-  padding: var(--space-6);
-  max-width: 1440px;
+  padding: 12px 14px;
+  max-width: 100%;
   width: 100%;
   margin: 0 auto;
 }

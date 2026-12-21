@@ -13,6 +13,8 @@ export default function TreasurerFinanceHub({
   activeOrg = 'AWS_SBG',
   currentUser = null,
   clubConfig = {},
+  itmbuLogo = '',
+  clubLogo = '',
   members = []
 }) {
   const [activeTab, setActiveTab] = useState('swags');
@@ -126,6 +128,10 @@ export default function TreasurerFinanceHub({
           stockMap={stockMap}
           members={members}
           currentUser={currentUser}
+          activeOrg={activeOrg}
+          clubConfig={clubConfig}
+          itmbuLogo={itmbuLogo}
+          clubLogo={clubLogo}
           onAllotSwagKit={allotSwagKit}
           onUndoAllotment={undoAllotment}
           onToggleClaimed={toggleClaimed}

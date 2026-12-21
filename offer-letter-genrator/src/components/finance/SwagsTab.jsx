@@ -9,6 +9,10 @@ export default function SwagsTab({
   stockMap,
   members = [],
   currentUser,
+  activeOrg = 'AWS_SBG',
+  clubConfig = {},
+  itmbuLogo = '',
+  clubLogo = '',
   onAllotSwagKit,
   onUndoAllotment,
   onToggleClaimed,
@@ -22,6 +26,32 @@ export default function SwagsTab({
   const [qty, setQty] = useState(1);
   const [remarks, setRemarks] = useState('');
   const [expandedRow, setExpandedRow] = useState(null);
+  const [isPdfModalOpen, setIsPdfModalOpen] = useState(false);
+  const [pdfActionMode, setPdfActionMode] = useState('download'); // 'download' | 'print'
+  const [pdfTitle, setPdfTitle] = useState('Swag Allot Kit Manifest');
+  const [pdfSubtitle, setPdfSubtitle] = useState('');
+  const [pdfFields, setPdfFields] = useState({
+    includeLogos: true,
+    includeItems: true,
+    includeRemarks: true,
+    includeStatus: true,
+    includeCandidateSignature: true,
+    includeDate: true
+  });
+  const [pdfSignatories, setPdfSignatories] = useState(() => ([
+    {
+      id: 'sig-1',
+      name: clubConfig?.organizer?.name || 'Organizer',
+      title: clubConfig?.organizer?.title || 'Lead Organizer',
+      signatureImage: ''
+    },
+    {
+      id: 'sig-2',
+      name: clubConfig?.advisor?.name || 'Faculty Advisor',
+      title: clubConfig?.advisor?.title || 'Advisor',
+      signatureImage: ''
+    }
+  ]));
   const [visibleCols, setVisibleCols] = useState(() => {
     try {
       const raw = localStorage.getItem('tcq_swag_cols');
@@ -74,78 +104,185 @@ export default function SwagsTab({
     });
   };
 
-  const handlePrintApprovedManifest = () => {
+  const openPdfCustomizer = (mode = 'download') => {
     const rows = getManifestRows();
     if (rows.length === 0) {
       addToast(
-        isSuperAdmin ? 'No swag allotment rows to print yet.' : 'No fully approved swag rows to print in manifest yet.',
+        isSuperAdmin
+          ? 'No swag allotment rows available yet.'
+          : 'No fully approved swag rows available yet.',
         'warning'
       );
       return;
     }
-    window.print();
+    setPdfActionMode(mode);
+    setPdfSubtitle(
+      `${clubConfig?.name || activeOrg} • ITM (sls) Baroda University Chapter`
+    );
+    setIsPdfModalOpen(true);
   };
 
-  const handleDownloadSwagKitPdf = async () => {
-    const rows = getManifestRows();
-    if (rows.length === 0) {
-      addToast(
-        isSuperAdmin ? 'No swag allotment rows available to download yet.' : 'No fully approved swag rows to download yet.',
-        'warning'
-      );
-      return;
-    }
+  const handleAddSignatory = () => {
+    setPdfSignatories(prev => [
+      ...prev,
+      {
+        id: `sig-${Date.now()}`,
+        name: '',
+        title: `Signatory ${prev.length + 1}`,
+        signatureImage: ''
+      }
+    ]);
+  };
 
+  const handleUpdateSignatory = (id, field, value) => {
+    setPdfSignatories(prev => prev.map(s => (s.id === id ? { ...s, [field]: value } : s)));
+  };
+
+  const handleUploadSignatoryImage = (id, file) => {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      handleUpdateSignatory(id, 'signatureImage', ev.target?.result || '');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveSignatory = (id) => {
+    setPdfSignatories(prev => (prev.length > 1 ? prev.filter(s => s.id !== id) : prev));
+  };
+
+  const buildManifestContainer = () => {
+    const rows = getManifestRows();
     const esc = (val) => String(val ?? '')
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+    const dateText = new Date().toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    });
+
+    const headerLogosHtml = pdfFields.includeLogos
+      ? `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:12px;margin-bottom:14px;border-bottom:2px solid #0f172a;">
+          <div style="width:90px;display:flex;align-items:center;">
+            ${clubLogo ? `<img src="${clubLogo}" alt="Club Logo" style="max-height:46px;max-width:90px;object-fit:contain;" />` : `<strong style="font-size:12px;color:#1e293b;">${esc(clubConfig?.shortName || activeOrg)}</strong>`}
+          </div>
+          <div style="flex:1;text-align:center;">
+            <div style="font-size:16px;font-weight:700;color:#0f172a;letter-spacing:-0.2px;">${esc(pdfTitle || 'Swag Allot Kit Manifest')}</div>
+            <div style="font-size:11px;color:#475569;margin-top:2px;">${esc(pdfSubtitle || `${clubConfig?.name || activeOrg} • ITM (sls) Baroda University`)}</div>
+          </div>
+          <div style="width:90px;display:flex;justify-content:flex-end;align-items:center;">
+            ${itmbuLogo ? `<img src="${itmbuLogo}" alt="ITMBU Logo" style="max-height:46px;max-width:90px;object-fit:contain;" />` : `<span style="font-size:11px;color:#475569;">ITMBU</span>`}
+          </div>
+        </div>
+      `
+      : `
+        <div style="margin-bottom:12px;border-bottom:2px solid #0f172a;padding-bottom:10px;">
+          <h2 style="margin:0 0 4px;font-size:18px;color:#0f172a;">${esc(pdfTitle || 'Swag Allot Kit Manifest')}</h2>
+          <div style="font-size:11px;color:#475569;">${esc(pdfSubtitle)}</div>
+        </div>
+      `;
+
+    const headersHtml = [
+      `<th style="padding:8px;border:1px solid #cbd5e1;width:36px;">#</th>`,
+      `<th style="padding:8px;border:1px solid #cbd5e1;">Recipient</th>`,
+      pdfFields.includeItems ? `<th style="padding:8px;border:1px solid #cbd5e1;">Allotted Swags</th>` : '',
+      pdfFields.includeRemarks ? `<th style="padding:8px;border:1px solid #cbd5e1;">Remarks</th>` : '',
+      pdfFields.includeStatus ? `<th style="padding:8px;border:1px solid #cbd5e1;">Status</th>` : '',
+      pdfFields.includeCandidateSignature ? `<th style="padding:8px;border:1px solid #cbd5e1;width:140px;">Candidate Signature</th>` : ''
+    ].filter(Boolean).join('');
 
     const rowsHtml = rows.map((row, idx) => {
       const itemsText = (row.items || []).map(it => `${it.qty}x ${it.name}`).join(', ');
-      return `
-        <tr>
-          <td style="padding:8px;border:1px solid #cbd5e1;">${idx + 1}</td>
-          <td style="padding:8px;border:1px solid #cbd5e1;font-weight:600;">${esc(row.member_name)}</td>
-          <td style="padding:8px;border:1px solid #cbd5e1;">${esc(itemsText)}</td>
-          <td style="padding:8px;border:1px solid #cbd5e1;">${esc(row.remarks || '—')}</td>
-          <td style="padding:8px;border:1px solid #cbd5e1;">${row.claimed ? 'Claimed' : 'Pending Claim'}</td>
-        </tr>
-      `;
+      const cells = [
+        `<td style="padding:9px 8px;border:1px solid #cbd5e1;text-align:center;">${idx + 1}</td>`,
+        `<td style="padding:9px 8px;border:1px solid #cbd5e1;font-weight:600;">${esc(row.member_name)}</td>`,
+        pdfFields.includeItems ? `<td style="padding:9px 8px;border:1px solid #cbd5e1;">${esc(itemsText)}</td>` : '',
+        pdfFields.includeRemarks ? `<td style="padding:9px 8px;border:1px solid #cbd5e1;">${esc(row.remarks || '—')}</td>` : '',
+        pdfFields.includeStatus ? `<td style="padding:9px 8px;border:1px solid #cbd5e1;">${row.claimed ? 'Claimed' : 'Pending Claim'}</td>` : '',
+        pdfFields.includeCandidateSignature ? `<td style="padding:14px 8px;border:1px solid #cbd5e1;text-align:center;color:#94a3b8;font-size:10px;">____________________</td>` : ''
+      ].filter(Boolean).join('');
+      return `<tr>${cells}</tr>`;
     }).join('');
+
+    const activeSignatories = pdfSignatories.filter(s => (s.name || '').trim() || (s.title || '').trim() || s.signatureImage);
+    const signatoriesHtml = activeSignatories.length > 0
+      ? `
+        <div style="margin-top:34px;display:grid;grid-template-columns:repeat(${Math.min(activeSignatories.length, 4)}, 1fr);gap:18px;page-break-inside:avoid;">
+          ${activeSignatories.map(sig => `
+            <div style="text-align:center;">
+              <div style="height:44px;display:flex;align-items:flex-end;justify-content:center;margin-bottom:6px;">
+                ${sig.signatureImage
+                  ? `<img src="${sig.signatureImage}" alt="${esc(sig.name)}" style="max-height:42px;max-width:120px;object-fit:contain;" />`
+                  : `<span style="font-family:Georgia,serif;font-style:italic;font-size:14px;color:#334155;">${esc(sig.name)}</span>`
+                }
+              </div>
+              <div style="border-top:1px solid #334155;padding-top:5px;">
+                <div style="font-size:11px;font-weight:700;color:#0f172a;">${esc(sig.name || 'Authorized Signatory')}</div>
+                <div style="font-size:10px;color:#475569;">${esc(sig.title || '')}</div>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `
+      : '';
 
     const container = document.createElement('div');
     container.innerHTML = `
-      <div style="font-family:Inter,Arial,sans-serif;padding:24px;color:#0f172a;">
-        <h2 style="margin:0 0 4px;">Swag Allot Kit Manifest</h2>
-        <p style="margin:0 0 16px;font-size:12px;color:#475569;">
-          Generated on ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}
-          ${isSuperAdmin ? ' • Super Admin Direct Export' : ' • Approved Rows'}
-        </p>
-        <table style="width:100%;border-collapse:collapse;font-size:12px;">
+      <div style="font-family:Inter,Arial,sans-serif;padding:22px;color:#0f172a;background:#ffffff;">
+        ${headerLogosHtml}
+        ${pdfFields.includeDate ? `
+          <p style="margin:0 0 12px;font-size:11px;color:#475569;display:flex;justify-content:space-between;">
+            <span>Generated on ${esc(dateText)}</span>
+            <span>${isSuperAdmin ? 'Super Admin Direct Export' : 'Approved Manifest'} • Total Recipients: ${rows.length}</span>
+          </p>
+        ` : ''}
+        <table style="width:100%;border-collapse:collapse;font-size:11.5px;">
           <thead>
             <tr style="background:#f1f5f9;text-align:left;">
-              <th style="padding:8px;border:1px solid #cbd5e1;">#</th>
-              <th style="padding:8px;border:1px solid #cbd5e1;">Recipient</th>
-              <th style="padding:8px;border:1px solid #cbd5e1;">Allotted Swags</th>
-              <th style="padding:8px;border:1px solid #cbd5e1;">Remarks</th>
-              <th style="padding:8px;border:1px solid #cbd5e1;">Status</th>
+              ${headersHtml}
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
         </table>
+        ${signatoriesHtml}
       </div>
     `;
+    return container;
+  };
+
+  const handleConfirmPdfExport = async (e) => {
+    if (e) e.preventDefault();
+    const container = buildManifestContainer();
+
+    if (pdfActionMode === 'print') {
+      const printWin = window.open('', '_blank', 'width=900,height=700');
+      if (printWin) {
+        printWin.document.write(`<!doctype html><html><head><title>${pdfTitle || 'Swag Manifest'}</title></head><body>${container.innerHTML}</body></html>`);
+        printWin.document.close();
+        printWin.focus();
+        setTimeout(() => printWin.print(), 250);
+      } else {
+        window.print();
+      }
+      setIsPdfModalOpen(false);
+      return;
+    }
 
     try {
       await html2pdf().set({
-        margin: 10,
-        filename: 'Swag_Allot_Kit_Manifest.pdf',
+        margin: 8,
+        filename: `${(pdfTitle || 'Swag_Allot_Kit_Manifest').replace(/[^a-z0-9_-]/gi, '_')}.pdf`,
         image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2 },
+        html2canvas: { scale: 2, useCORS: true },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
       }).from(container).save();
       addToast('Swag Allot Kit Manifest PDF downloaded', 'success');
+      setIsPdfModalOpen(false);
     } catch {
       addToast('Failed to generate Swag Kit PDF', 'danger');
     }
@@ -185,10 +322,10 @@ export default function SwagsTab({
         />
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Button variant="secondary" size="sm" onClick={handleDownloadSwagKitPdf}>
+          <Button variant="secondary" size="sm" onClick={() => openPdfCustomizer('download')}>
             <Download size={14} /> Download Swag Kit PDF
           </Button>
-          <Button variant="secondary" size="sm" onClick={handlePrintApprovedManifest}>
+          <Button variant="secondary" size="sm" onClick={() => openPdfCustomizer('print')}>
             <Printer size={14} /> Print Manifest PDF
           </Button>
           <Button variant="primary" size="sm" onClick={() => setIsAllotOpen(true)}>
@@ -342,6 +479,127 @@ export default function SwagsTab({
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <Button variant="secondary" size="md" onClick={() => setIsAllotOpen(false)}>Cancel</Button>
             <Button type="submit" variant="primary" size="md">Allot Kit</Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Customize Swag Manifest PDF Modal (Logos + Candidate Signature + 2+ Signatories) */}
+      <Modal
+        isOpen={isPdfModalOpen}
+        onClose={() => setIsPdfModalOpen(false)}
+        title={pdfActionMode === 'print' ? 'Customize & Print Swag Manifest' : 'Customize & Download Swag Kit PDF'}
+      >
+        <form onSubmit={handleConfirmPdfExport} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <FormField
+            id="pdf-manifest-title"
+            label="PDF Document Title"
+            value={pdfTitle}
+            onChange={(e) => setPdfTitle(e.target.value)}
+            placeholder="Swag Allot Kit Manifest"
+          />
+          <FormField
+            id="pdf-manifest-subtitle"
+            label="Chapter / Subtitle Line"
+            value={pdfSubtitle}
+            onChange={(e) => setPdfSubtitle(e.target.value)}
+          />
+
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 6 }}>Include in PDF</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, fontSize: 12.5 }}>
+              {[
+                { key: 'includeLogos', label: 'Club & ITMBU Logos' },
+                { key: 'includeCandidateSignature', label: 'Candidate Signature Column' },
+                { key: 'includeItems', label: 'Allotted Swags' },
+                { key: 'includeRemarks', label: 'Remarks' },
+                { key: 'includeStatus', label: 'Claim Status' },
+                { key: 'includeDate', label: 'Generated Date & Count' }
+              ].map(opt => (
+                <label key={opt.key} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(pdfFields[opt.key])}
+                    onChange={(e) => setPdfFields(prev => ({ ...prev, [opt.key]: e.target.checked }))}
+                  />
+                  <span>{opt.label}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ fontSize: 12, fontWeight: 600 }}>
+                Signatories ({pdfSignatories.length}) — Add 2+ Signatures
+              </span>
+              <Button type="button" variant="secondary" size="sm" onClick={handleAddSignatory}>
+                <Plus size={13} /> Add Signatory
+              </Button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 230, overflowY: 'auto' }}>
+              {pdfSignatories.map((sig, idx) => (
+                <div
+                  key={sig.id}
+                  style={{
+                    padding: 10,
+                    border: '1px solid var(--color-border)',
+                    borderRadius: 'var(--radius-sm)',
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr auto',
+                    gap: 8,
+                    alignItems: 'center'
+                  }}
+                >
+                  <input
+                    type="text"
+                    className="cq-field-input"
+                    placeholder={`Signatory ${idx + 1} Name`}
+                    value={sig.name}
+                    onChange={(e) => handleUpdateSignatory(sig.id, 'name', e.target.value)}
+                  />
+                  <input
+                    type="text"
+                    className="cq-field-input"
+                    placeholder="Role / Title"
+                    value={sig.title}
+                    onChange={(e) => handleUpdateSignatory(sig.id, 'title', e.target.value)}
+                  />
+                  <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                    <label
+                      style={{
+                        fontSize: 11,
+                        padding: '5px 8px',
+                        border: '1px solid var(--color-border)',
+                        borderRadius: 'var(--radius-sm)',
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap'
+                      }}
+                    >
+                      {sig.signatureImage ? 'Change Sign' : 'Upload Sign'}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        style={{ display: 'none' }}
+                        onChange={(e) => handleUploadSignatoryImage(sig.id, e.target.files?.[0])}
+                      />
+                    </label>
+                    {pdfSignatories.length > 1 && (
+                      <Button type="button" variant="ghost" size="sm" onClick={() => handleRemoveSignatory(sig.id)} aria-label="Remove signatory">
+                        <Trash2 size={13} />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+            <Button type="button" variant="secondary" size="md" onClick={() => setIsPdfModalOpen(false)}>Cancel</Button>
+            <Button type="submit" variant="primary" size="md">
+              {pdfActionMode === 'print' ? 'Print Manifest PDF' : 'Generate & Download PDF'}
+            </Button>
           </div>
         </form>
       </Modal>
