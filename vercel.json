@@ -1,6 +1,11 @@
 {
   "buildCommand": "cd offer-letter-genrator && npm install --legacy-peer-deps && CI=false npm run build",
   "outputDirectory": "offer-letter-genrator/build",
+  "functions": {
+    "api/**/*.js": {
+      "maxDuration": 30
+    }
+  },
   "env": {
     "CI": "false",
     "GENERATE_SOURCEMAP": "false",
@@ -20,4 +25,3 @@
     }
   ]
 }
-

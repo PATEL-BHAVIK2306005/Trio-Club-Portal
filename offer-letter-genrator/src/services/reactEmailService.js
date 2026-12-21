@@ -158,61 +158,71 @@ export async function sendDirectReactEmail({
   let isDelivered = false;
   let responseData = null;
   let lastError = null;
+  const tierErrors = [];
 
-  // 1. Try Backend / Vercel Serverless Nodemailer SMTP with Dedicated Chapter App Password & PDF Attachment
-  try {
-    let apiEndpoint = '/api/send-offer-letter';
-    if (process.env.REACT_APP_API_URL && !process.env.REACT_APP_API_URL.includes('localhost')) {
-      apiEndpoint = `${process.env.REACT_APP_API_URL}/send-offer-letter`;
-    }
+  const { data: sessionData } = await supabase.auth.getSession();
+  const accessToken = sessionData?.session?.access_token;
 
-    const { data: sessionData } = await supabase.auth.getSession();
-    const accessToken = sessionData?.session?.access_token;
+  const emailPayload = {
+    recipientEmail: toEmail,
+    recipientName: toName || member?.name,
+    clubId: clubConfig?.id,
+    clubName: clubName,
+    senderEmail: senderEmail,
+    letterRefId: refId,
+    roleType: member?.roleType,
+    designation: member?.designation || member?.roleType,
+    department: member?.department,
+    tenure: letterConfig?.tenure || 'Academic Year 2026 – 2027',
+    subject: subject,
+    htmlBody: htmlContent,
+    plainText: plainText,
+    pdfBase64: pdfBase64,
+    customNote: customNote
+  };
 
-    const backendRes = await fetch(apiEndpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {})
-      },
-      body: JSON.stringify({
-        recipientEmail: toEmail,
-        recipientName: toName || member?.name,
-        clubId: clubConfig?.id,
-        clubName: clubName,
-        senderEmail: senderEmail,
-        letterRefId: refId,
-        roleType: member?.roleType,
-        designation: member?.designation || member?.roleType,
-        department: member?.department,
-        tenure: letterConfig?.tenure || 'Academic Year 2026 – 2027',
-        subject: subject,
-        htmlBody: htmlContent,
-        plainText: plainText,
-        pdfBase64: pdfBase64,
-        customNote: customNote
-      })
-    });
-
-    if (backendRes.ok) {
-      const json = await backendRes.json();
-      responseData = json;
-      if (json.success && json.dispatched) {
-        deliveryMethod = 'Vercel Serverless Nodemailer';
-        isDelivered = true;
-      } else if (json.error || json.message) {
-        lastError = json.error || json.message;
-      }
-    } else {
-      const errJson = await backendRes.json().catch(() => ({}));
-      responseData = errJson;
-      lastError = errJson.error || `Server returned HTTP ${backendRes.status}`;
-    }
-  } catch (backendErr) {
-    lastError = backendErr.message || 'Network error communicating with email server';
+  // 4-Tier Cascading Email Delivery Pipeline
+  // Tier 1: Same-origin Vercel Serverless (/api/send-offer-letter)
+  // Tier 2: External Backend API (REACT_APP_API_URL/send-offer-letter)
+  const apiTargets = ['/api/send-offer-letter'];
+  if (process.env.REACT_APP_API_URL) {
+    const extUrl = `${process.env.REACT_APP_API_URL.replace(/\/$/, '')}/send-offer-letter`;
+    if (!apiTargets.includes(extUrl)) apiTargets.push(extUrl);
   }
 
-  // 2. Try EmailJS Browser SDK if configured
+  for (let i = 0; i < apiTargets.length && !isDelivered; i += 1) {
+    const endpoint = apiTargets[i];
+    const tierLabel = i === 0 ? 'Tier 1 (Vercel /api)' : 'Tier 2 (Backend API)';
+    try {
+      const backendRes = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {})
+        },
+        body: JSON.stringify(emailPayload)
+      });
+
+      if (backendRes.ok) {
+        const json = await backendRes.json();
+        responseData = json;
+        if (json.success && json.dispatched) {
+          deliveryMethod = i === 0 ? 'Vercel Serverless Nodemailer' : 'Backend Express Nodemailer';
+          isDelivered = true;
+        } else {
+          tierErrors.push(`${tierLabel}: ${json.error || json.message || 'Not dispatched'}`);
+        }
+      } else {
+        const errJson = await backendRes.json().catch(() => ({}));
+        responseData = errJson;
+        tierErrors.push(`${tierLabel} [${endpoint}]: ${errJson.error || `HTTP ${backendRes.status}`}`);
+      }
+    } catch (backendErr) {
+      tierErrors.push(`${tierLabel} [${endpoint}]: ${backendErr.message || 'Network error'}`);
+    }
+  }
+
+  // Tier 3: EmailJS Browser SDK if configured
   if (!isDelivered && emailjsCfg.serviceId && emailjsCfg.templateId && emailjsCfg.publicKey) {
     try {
       const emailjsRes = await emailjs.send(
@@ -242,8 +252,30 @@ export async function sendDirectReactEmail({
         responseData = emailjsRes;
       }
     } catch (ejsErr) {
-      console.warn('EmailJS delivery fallback:', ejsErr);
+      tierErrors.push(`Tier 3 (EmailJS): ${ejsErr?.text || ejsErr?.message || 'Failed'}`);
     }
+  }
+
+  // Tier 4: Supabase Edge Function ('send-offer-letter') if deployed
+  if (!isDelivered && supabase?.functions?.invoke) {
+    try {
+      const { data: fnData, error: fnError } = await supabase.functions.invoke('send-offer-letter', {
+        body: emailPayload
+      });
+      if (!fnError && (fnData?.success || fnData?.dispatched)) {
+        deliveryMethod = 'Supabase Edge Function';
+        isDelivered = true;
+        responseData = fnData;
+      } else if (fnError) {
+        tierErrors.push(`Tier 4 (Supabase Edge): ${fnError.message || 'Unavailable'}`);
+      }
+    } catch (edgeErr) {
+      tierErrors.push(`Tier 4 (Supabase Edge): ${edgeErr?.message || 'Unavailable'}`);
+    }
+  }
+
+  if (!isDelivered && tierErrors.length > 0) {
+    lastError = tierErrors.join(' | ');
   }
 
   // 3. Log to Supabase Audit DB & LocalStorage
