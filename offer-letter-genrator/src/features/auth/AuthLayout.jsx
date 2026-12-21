@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { ShieldCheck, FileCheck2, Users, Sun, Moon, QrCode } from 'lucide-react';
 import { Button } from '../../components/ui';
+import qccAppIcon from '../../assets/qcc_app_icon.jpg';
 import {
   APP_NAME,
   APP_SHORT_NAME,
   APP_SUBTITLE,
-  LOGO_INITIALS,
   BRAND_CHAPTER_SLOTS
 } from '../../config/brand';
 import './AuthLayout.css';
@@ -78,7 +78,12 @@ export default function AuthLayout({
           <aside className="cq-auth-brand" aria-label="Platform overview">
             <div className="cq-auth-brand-top">
               <div className="cq-auth-logo-row">
-                <div className="cq-auth-logo-mark" aria-hidden="true">{LOGO_INITIALS}</div>
+                <img
+                  src={qccAppIcon}
+                  alt={`${APP_NAME} App Icon`}
+                  className="cq-auth-logo-mark"
+                  style={{ objectFit: 'cover', padding: 0 }}
+                />
                 <div>
                   <h1 className="cq-auth-brand-title">{APP_NAME}</h1>
                   <p className="cq-auth-brand-univ">{APP_SUBTITLE}</p>
