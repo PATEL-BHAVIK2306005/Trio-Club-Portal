@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Swal from 'sweetalert2';
 import { sendDirectReactEmail, getMasterSmtpConfig } from '../../services/reactEmailService';
+import { buildCertificateEmailHtml } from '../../services/offerEmailTemplates';
 import { CLUB_CONFIGS } from '../../data/teamData';
 
 export default function CertificateEmailModal({
@@ -28,85 +29,17 @@ export default function CertificateEmailModal({
   const certId = certificate.credentialId || certificate.id || 'CERT-2026-001';
   const subject = `🎉 Verified Certificate of Achievement: ${certTitle} • ${certificate.recipientName}`;
 
-  // Certifier.io style HTML Email Template
-  const certificateHtml = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>${subject}</title>
-</head>
-<body style="margin: 0; padding: 0; background-color: #0f172a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #0f172a; padding: 32px 12px;">
-    <tr>
-      <td align="center">
-        <!-- Main Email Card -->
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 620px; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.3); border: 1px solid #e2e8f0;">
-          
-          <!-- Brand Header -->
-          <tr>
-            <td style="background: linear-gradient(135deg, ${activeClub.primaryColor || '#ff9900'} 0%, #0f172a 100%); padding: 32px 24px; text-align: center;">
-              <div style="display: inline-block; padding: 5px 14px; background: rgba(255,255,255,0.2); border-radius: 20px; font-size: 11px; font-weight: 800; color: #ffffff; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 12px; border: 1px solid rgba(255,255,255,0.3);">
-                ★ OFFICIAL VERIFIED CREDENTIAL ★
-              </div>
-              <h1 style="color: #ffffff; margin: 0; font-size: 24px; font-weight: 800;">
-                ${activeClub.name.toUpperCase()}
-              </h1>
-              <p style="color: rgba(255,255,255,0.92); margin: 6px 0 0 0; font-size: 13px; font-weight: 500;">
-                Department of Computer Science &amp; Engineering • ITM (sls) Baroda University
-              </p>
-            </td>
-          </tr>
-
-          <!-- Congratulatory Section -->
-          <tr>
-            <td style="padding: 36px 32px 20px 32px; text-align: center;">
-              <div style="font-size: 46px; margin-bottom: 10px;">📜</div>
-              <h2 style="margin: 0 0 8px 0; font-size: 26px; font-weight: 800; color: #0f172a; letter-spacing: -0.5px;">
-                Congratulations, ${certificate.recipientName}!
-              </h2>
-              <p style="margin: 0; font-size: 15px; color: #475569; line-height: 1.6;">
-                We are proud to award you this <strong>Verified Certificate of Achievement</strong> for outstanding participation and accomplishment as <strong>${certRole}</strong> in <strong>${certTitle}</strong>.
-              </p>
-            </td>
-          </tr>
-
-          ${customNote ? `
-          <tr>
-            <td style="padding: 0 32px 20px 32px;">
-              <div style="background: #f0fdf4; border-left: 4px solid #10b981; border-radius: 0 8px 8px 0; padding: 14px 16px; font-size: 13.5px; color: #166534; line-height: 1.5;">
-                <strong style="color: #10b981;">Message from Chapter Mentors:</strong><br/>
-                ${customNote}
-              </div>
-            </td>
-          </tr>
-          ` : ''}
-
-          <!-- Certificate Details Card -->
-          <tr>
-            <td style="padding: 0 32px 24px 32px;">
-              <div style="background: #0b1324; border-radius: 12px; padding: 22px 24px; color: #ffffff; text-align: left; border: 1px solid #1e293b;">
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 12px; margin-bottom: 14px;">
-                  <tr>
-                    <td>
-                      <span style="font-size: 10.5px; color: ${activeClub.primaryColor || '#ff9900'}; font-weight: 800; letter-spacing: 0.8px;">DIGITAL CREDENTIAL BADGE</span>
-                      <div style="font-size: 15px; font-weight: 800; color: #ffffff; margin-top: 2px;">${certTitle}</div>
-                    </td>
-                    <td align="right">
-                      <span style="display: inline-block; padding: 4px 10px; background: rgba(16,185,129,0.2); border: 1px solid #10b981; color: #34d399; font-size: 10.5px; font-weight: 800; border-radius: 20px;">
-                        ✓ CRYPTOGRAPHICALLY AUTHENTIC
-                      </span>
-                    </td>
-                  </tr>
-                </table>
-              </div>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
-</body>
-</html>`;
+  const verifyUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}/?cert=${encodeURIComponent(certId)}`;
+  const certificateHtml = buildCertificateEmailHtml({
+    clubId: activeOrg,
+    recipientName: certificate.recipientName,
+    certRole,
+    certTitle,
+    issueDate: certificate.issueDate,
+    certificateId: certId,
+    verifyUrl,
+    customNote
+  });
 
   const handleSendCertificateEmail = async () => {
     if (!recipientEmail || !recipientEmail.includes('@')) {
