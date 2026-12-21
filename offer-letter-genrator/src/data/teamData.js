@@ -190,19 +190,19 @@ export const CLUB_CONFIGS = {
     subtitle: 'Official Google Developer Community Chapter • Department of Computer Science & Engineering',
     stampText: '★ GDGoC ITMBU ★',
     organizer: {
-      name: 'Bhavikkumar Patel',
-      title: 'GDGoC Community Lead / Organizer',
-      org: 'ITM (sls) Baroda University'
+      name: 'Priyanshi Patidar',
+      title: 'GDGoC Organizer',
+      org: 'GDGoC ITMBU'
     },
     advisor: {
-      name: 'Vansham Kamboj',
-      title: 'Senior Community Advisor',
+      name: 'Hemanshu Sojitra',
+      title: 'GDGoC Organizer',
       org: 'GDGoC ITMBU'
     },
     mentor: {
-      name: 'Dr. Pradeep Laxkar',
-      title: 'Faculty Advisor & Head CSE',
-      org: 'ITM (sls) Baroda University'
+      name: 'Bhavikkumar Patel',
+      title: 'GDGoC Organizer',
+      org: 'GDGoC ITMBU'
     },
     departments: [
       'All',

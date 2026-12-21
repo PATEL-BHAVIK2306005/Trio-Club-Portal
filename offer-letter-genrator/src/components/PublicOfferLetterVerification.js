@@ -10,10 +10,13 @@ export default function PublicOfferLetterVerification({
   awsClubLogo,
   technoClubLogo,
   gdgocClubLogo,
+  chapterSignatures = {},
+  letterConfig = {},
   onNavigateHome
 }) {
   const [copied, setCopied] = useState(false);
   const [verifiedRecord, setVerifiedRecord] = useState(null);
+  const [cloudBranding, setCloudBranding] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -54,6 +57,33 @@ export default function PublicOfferLetterVerification({
   const orgKey = targetMember?.organization || 'AWS_SBG';
   const clubConfig = CLUB_CONFIGS[orgKey] || CLUB_CONFIGS.AWS_SBG;
   const activeClubLogo = orgKey === 'AWS_SBG' ? awsClubLogo : (orgKey === 'TECHNO_LAB' ? technoClubLogo : gdgocClubLogo);
+
+  useEffect(() => {
+    let active = true;
+    async function loadChapterBranding() {
+      if (!orgKey || !supabase) return;
+      try {
+        const { data, error } = await supabase
+          .from('brandings')
+          .select('*')
+          .eq('organization', orgKey)
+          .maybeSingle();
+        if (!error && data && active) {
+          setCloudBranding(data);
+        }
+      } catch {
+        // fallback to defaults / props
+      }
+    }
+    loadChapterBranding();
+    return () => { active = false; };
+  }, [orgKey]);
+
+  const localSigs = chapterSignatures[orgKey] || {};
+  const cloudCfg = cloudBranding?.config || {};
+  const resolvedOrganizerSig = localSigs.organizerSignatureImage || cloudBranding?.organizer_signature || cloudCfg.organizerSignatureImage || null;
+  const resolvedAdvisorSig = localSigs.advisorSignatureImage || cloudBranding?.advisor_signature || cloudCfg.advisorSignatureImage || null;
+  const resolvedMentorSig = localSigs.mentorSignatureImage || cloudBranding?.mentor_signature || cloudCfg.mentorSignatureImage || null;
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(window.location.href);
@@ -223,13 +253,26 @@ export default function PublicOfferLetterVerification({
         <OfficialJoiningLetter
           member={targetMember}
           config={{
+            ...letterConfig,
             issueDate: targetMember.issueDate || targetMember.joiningDate || 'Recorded in Registry',
-            tenure: targetMember.tenure || 'Academic Year 2026 – 2027',
-            letterRefId: targetMember.letterRefId || letterRefId
+            tenure: targetMember.tenure || letterConfig.tenure || 'Academic Year 2026 – 2027',
+            letterRefId: targetMember.letterRefId || letterRefId,
+            organizerName: cloudCfg.organizerName || letterConfig.organizerName || clubConfig.organizer?.name,
+            organizerTitle: cloudCfg.organizerTitle || letterConfig.organizerTitle || clubConfig.organizer?.title,
+            organizerOrg: cloudCfg.organizerOrg || letterConfig.organizerOrg || clubConfig.organizer?.org,
+            advisorName: cloudCfg.advisorName || letterConfig.advisorName || clubConfig.advisor?.name,
+            advisorTitle: cloudCfg.advisorTitle || letterConfig.advisorTitle || clubConfig.advisor?.title,
+            advisorOrg: cloudCfg.advisorOrg || letterConfig.advisorOrg || clubConfig.advisor?.org,
+            mentorName: cloudCfg.mentorName || letterConfig.mentorName || clubConfig.mentor?.name,
+            mentorTitle: cloudCfg.mentorTitle || letterConfig.mentorTitle || clubConfig.mentor?.title,
+            mentorOrg: cloudCfg.mentorOrg || letterConfig.mentorOrg || clubConfig.mentor?.org
           }}
           clubConfig={clubConfig}
           itmbuLogo={itmbuLogo}
           clubLogo={activeClubLogo}
+          organizerSignatureImage={resolvedOrganizerSig}
+          advisorSignatureImage={resolvedAdvisorSig}
+          mentorSignatureImage={resolvedMentorSig}
         />
       </div>
 

@@ -1654,6 +1654,24 @@ function App() {
         awsClubLogo={awsClubLogo}
         technoClubLogo={technoClubLogo}
         gdgocClubLogo={gdgocClubLogo}
+        chapterSignatures={{
+          AWS_SBG: {
+            organizerSignatureImage: awsOrganizerSig,
+            advisorSignatureImage: awsAdvisorSig,
+            mentorSignatureImage: awsMentorSig
+          },
+          TECHNO_LAB: {
+            organizerSignatureImage: technoOrganizerSig,
+            advisorSignatureImage: technoAdvisorSig,
+            mentorSignatureImage: technoMentorSig
+          },
+          GDGOC: {
+            organizerSignatureImage: gdgocOrganizerSig,
+            advisorSignatureImage: gdgocAdvisorSig,
+            mentorSignatureImage: gdgocMentorSig
+          }
+        }}
+        letterConfig={letterConfig}
         onNavigateHome={() => {
           setPublicLetterRefId(null);
           if (typeof window !== 'undefined') {

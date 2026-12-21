@@ -3116,32 +3116,32 @@ body {
 }
 
 .sig-handwriting-box {
-  height: 46px;
+  height: 76px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  padding-bottom: 4px;
+  padding-bottom: 6px;
 }
 
 .sig-stylized {
   font-family: 'Brush Script MT', cursive, serif;
-  font-size: 20px;
+  font-size: 26px;
   color: #1e3a8a;
 }
 
 .sig-stylized.adv-sig {
-  font-size: 18px;
+  font-size: 24px;
   color: #047857;
 }
 
 .sig-stylized.fac-sig {
-  font-size: 18px;
+  font-size: 24px;
   color: #b45309;
 }
 
 .sig-img {
-  max-height: 40px;
-  max-width: 130px;
+  max-height: 72px;
+  max-width: 210px;
   object-fit: contain;
 }
 
