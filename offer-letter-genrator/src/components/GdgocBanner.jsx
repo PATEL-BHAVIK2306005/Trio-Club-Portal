@@ -1,4 +1,5 @@
 import React from 'react';
+import technoLabDefaultLogo from '../assets/techno_lab_logo.png';
 
 export const GDGOC_BANNER_THEMES = {
   yellow: { id: 'yellow', label: 'Gold / Yellow', bg: '#FFE680', accent: '#F9AB00', dot: '#E37400', ink: '#1E293B', sub: '#78350F' },
@@ -244,30 +245,11 @@ export default function ChapterBanner({ clubId = 'GDGOC', variant, clubLogo = nu
           </div>
         </div>
 
-        {clubLogo ? (
-          <img
-            src={clubLogo}
-            alt="Techno Lab Logo"
-            style={{ height: 56, maxWidth: 110, objectFit: 'contain', borderRadius: 8 }}
-          />
-        ) : (
-          <div
-            style={{
-              padding: '8px 14px',
-              borderRadius: 10,
-              background: t.accent,
-              border: `1.5px solid ${t.ink}`,
-              color: t.ink,
-              fontWeight: 900,
-              fontSize: 13,
-              letterSpacing: '0.5px',
-              textAlign: 'center',
-              lineHeight: 1.2
-            }}
-          >
-            TECHNO<br />LAB
-          </div>
-        )}
+        <img
+          src={clubLogo || technoLabDefaultLogo}
+          alt="Techno Lab Logo"
+          style={{ height: 56, maxWidth: 110, objectFit: 'contain', borderRadius: 8 }}
+        />
       </div>
     );
   }
