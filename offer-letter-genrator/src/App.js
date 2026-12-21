@@ -1671,7 +1671,7 @@ function App() {
             mentorSignatureImage: gdgocMentorSig
           }
         }}
-        letterConfig={letterConfig}
+        letterConfig={activeLetterConfig}
         onNavigateHome={() => {
           setPublicLetterRefId(null);
           if (typeof window !== 'undefined') {
