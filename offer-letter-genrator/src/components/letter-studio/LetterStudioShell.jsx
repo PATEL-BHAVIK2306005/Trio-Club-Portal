@@ -54,7 +54,7 @@ export default function LetterStudioShell({
 }) {
   const [studioTab, setStudioTab] = useState('team'); // 'team' | 'docs'
   const [mobilePane, setMobilePane] = useState('editor'); // 'roster' | 'editor' | 'preview'
-  const [previewZoom, setPreviewZoom] = useState(0.62);
+  const [previewZoom, setPreviewZoom] = useState(0.68);
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [saveStatus, setSaveStatus] = useState('Saved'); // 'Saving...' | 'Saved just now' | 'Saved'
   const [hasLoadedDocs, setHasLoadedDocs] = useState(false);
@@ -142,6 +142,18 @@ export default function LetterStudioShell({
               >
                 <Download size={15} />
                 Download PDF
+              </Button>
+            </Tooltip>
+
+            <Tooltip text={!hasMember ? 'Select a member first' : (!hasEmail ? 'Add recipient email first' : `Send letter to ${selectedMember?.name}`)}>
+              <Button
+                variant="secondary"
+                size="md"
+                disabled={!hasMember || !hasEmail}
+                onClick={onSendEmail}
+              >
+                <Mail size={15} />
+                Send
               </Button>
             </Tooltip>
 
@@ -259,6 +271,8 @@ export default function LetterStudioShell({
               clubConfig={activeClub}
               onChangeConfig={onChangeConfig}
               onEditMemberInRoster={onOpenEditModal}
+              onSendEmail={onSendEmail}
+              hasEmail={hasEmail}
               itmbuLogo={itmbuLogo}
               onUploadItmbuLogo={onUploadItmbuLogo}
               clubLogo={clubLogo}
@@ -278,6 +292,16 @@ export default function LetterStudioShell({
               <div className="cq-ls-preview-bar">
                 <span>Live Preview • {selectedMember?.name || 'No member selected'}</span>
                 <div className="cq-ls-zoom-controls">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={!hasMember || !hasEmail}
+                    onClick={onSendEmail}
+                    title={!hasEmail ? 'Add recipient email first' : `Send letter to ${selectedMember?.name}`}
+                  >
+                    <Mail size={13} />
+                    <span>Send</span>
+                  </Button>
                   <Button
                     variant="ghost"
                     size="sm"

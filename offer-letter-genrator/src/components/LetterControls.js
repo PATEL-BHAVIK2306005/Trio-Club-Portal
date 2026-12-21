@@ -134,6 +134,8 @@ export default function LetterControls({
   clubConfig = CLUB_CONFIGS.AWS_SBG,
   onChangeConfig,
   onEditMemberInRoster,
+  onSendEmail,
+  hasEmail = false,
   itmbuLogo,
   onUploadItmbuLogo,
   clubLogo,
@@ -182,6 +184,19 @@ export default function LetterControls({
           <Icons.PenTool />
           <span>Signatures Vault (Organizer, Advisor, Mentor)</span>
         </button>
+        {onSendEmail && (
+          <button
+            type="button"
+            className="control-tab-btn"
+            disabled={!member || !hasEmail}
+            onClick={onSendEmail}
+            style={{ marginLeft: 'auto', background: '#1a73e8', color: '#ffffff', borderColor: '#1a73e8' }}
+            title={!hasEmail ? 'Add recipient student email first' : `Send email to ${member?.name}`}
+          >
+            <Icons.Send />
+            <span>Send</span>
+          </button>
+        )}
       </div>
 
       <div className="controls-body">
