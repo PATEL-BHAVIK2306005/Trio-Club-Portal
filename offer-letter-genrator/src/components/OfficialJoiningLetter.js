@@ -1,5 +1,10 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { CLUB_CONFIGS } from '../data/teamData';
+import SavedDocxPreview from './SavedDocxPreview';
+import {
+  getChapterDocxTemplate,
+  SAVED_DOCX_TEMPLATE_EVENT
+} from '../services/docxTransferService';
 
 export default function OfficialJoiningLetter({
   member,
@@ -12,6 +17,15 @@ export default function OfficialJoiningLetter({
   mentorSignatureImage
 }) {
   const isTermination = config.letterType === 'termination';
+  const activeClub = clubConfig || CLUB_CONFIGS.AWS_SBG;
+  const [savedDocxTemplate, setSavedDocxTemplate] = useState(() => getChapterDocxTemplate(activeClub.id));
+
+  useEffect(() => {
+    const sync = () => setSavedDocxTemplate(getChapterDocxTemplate(activeClub.id));
+    sync();
+    window.addEventListener(SAVED_DOCX_TEMPLATE_EVENT, sync);
+    return () => window.removeEventListener(SAVED_DOCX_TEMPLATE_EVENT, sync);
+  }, [activeClub.id]);
 
   if (!member) {
     return (
@@ -24,8 +38,18 @@ export default function OfficialJoiningLetter({
     );
   }
 
+  if (savedDocxTemplate && config.templateSource !== 'builtin') {
+    return (
+      <SavedDocxPreview
+        templateRecord={savedDocxTemplate}
+        member={member}
+        config={config}
+        clubConfig={activeClub}
+      />
+    );
+  }
+
   const isCoLead = member.isCoLead;
-  const activeClub = clubConfig || CLUB_CONFIGS.AWS_SBG;
   const isAWS = activeClub.id === 'AWS_SBG';
 
   const refNumber = member.letterRefId || config.letterRefId || `${activeClub.refPrefix}-${member._id?.substring(0, 5) || '001'}`;

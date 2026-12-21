@@ -75,7 +75,11 @@ import {
 import {
   importWordOrTextFile,
   exportTipTapToDocxBlob,
-  computeRoundTripDiff
+  computeRoundTripDiff,
+  saveChapterDocxTemplate,
+  getChapterDocxTemplate,
+  clearChapterDocxTemplate,
+  SAVED_DOCX_TEMPLATE_EVENT
 } from '../../services/docxTransferService';
 import './DocumentationEditor.css';
 
@@ -111,6 +115,7 @@ export default function DocumentationEditor({
   const [sourceDocxBlob, setSourceDocxBlob] = useState(null);
   const [fidelityReport, setFidelityReport] = useState(null);
   const [isFidelityModalOpen, setIsFidelityModalOpen] = useState(false);
+  const [savedDocxTemplate, setSavedDocxTemplate] = useState(() => getChapterDocxTemplate(activeOrg));
 
   // Formatting & Page controls
   const [pageSize, setPageSize] = useState('a4'); // 'a4' | 'letter'
@@ -213,18 +218,99 @@ export default function DocumentationEditor({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // Sync saved official .docx template per chapter
+  useEffect(() => {
+    const syncSavedTemplate = () => {
+      setSavedDocxTemplate(getChapterDocxTemplate(activeOrg));
+    };
+    syncSavedTemplate();
+    window.addEventListener(SAVED_DOCX_TEMPLATE_EVENT, syncSavedTemplate);
+    return () => window.removeEventListener(SAVED_DOCX_TEMPLATE_EVENT, syncSavedTemplate);
+  }, [activeOrg]);
+
   // Render faithful docx-preview whenever Original or Compare view is active
   useEffect(() => {
     if (!sourceDocxBuffer) return;
     if (viewMode === 'original' && originalPreviewRef.current) {
       originalPreviewRef.current.innerHTML = '';
-      renderAsync(sourceDocxBuffer, originalPreviewRef.current).catch(() => {});
+      renderAsync(sourceDocxBuffer, originalPreviewRef.current, undefined, {
+        inWrapper: true,
+        ignoreWidth: false,
+        ignoreHeight: false,
+        ignoreFonts: false,
+        breakPages: true,
+        useBase64URL: true
+      }).catch(() => {});
     }
     if (viewMode === 'compare' && comparePreviewRef.current) {
       comparePreviewRef.current.innerHTML = '';
-      renderAsync(sourceDocxBuffer, comparePreviewRef.current).catch(() => {});
+      renderAsync(sourceDocxBuffer, comparePreviewRef.current, undefined, {
+        inWrapper: true,
+        ignoreWidth: false,
+        ignoreHeight: false,
+        ignoreFonts: false,
+        breakPages: true,
+        useBase64URL: true
+      }).catch(() => {});
     }
   }, [viewMode, sourceDocxBuffer]);
+
+  const handleSaveAsOfficialTemplate = async () => {
+    if (!sourceDocxBuffer) {
+      addToast('Import a Word (.docx) file first to save it as the Official Letter Template.', 'warning');
+      return;
+    }
+    try {
+      const saved = saveChapterDocxTemplate(activeOrg, {
+        arrayBuffer: sourceDocxBuffer,
+        fileName: `${activeDoc.title || 'official-template'}.docx`,
+        title: activeDoc.title || 'Official Word Template',
+        docType: activeDoc.doc_type || 'offer_letter',
+        updatedBy: currentUser?.displayName || currentUser?.username || 'Admin'
+      });
+      setSavedDocxTemplate({ ...saved, arrayBuffer: sourceDocxBuffer });
+      if (editor && canEdit) {
+        const res = await saveDocumentRecord({
+          ...activeDoc,
+          chapter: activeOrg,
+          doc_type: 'official_word_template',
+          content_json: editor.getJSON(),
+          created_by: currentUser?.username || 'user'
+        });
+        if (res?.data) {
+          setActiveDoc(res.data);
+          setDocs(prev => [res.data, ...prev.filter(d => d.id !== res.data.id)]);
+        }
+      }
+      setSaveState('Active Word Template');
+      addToast(`Saved 100% Word template for ${clubConfig?.name || activeOrg} — now active in Live Preview!`, 'success', 4000);
+    } catch (err) {
+      addToast(err.message || 'Failed to save Word template', 'danger');
+    }
+  };
+
+  const handleLoadSavedTemplate = () => {
+    const tpl = getChapterDocxTemplate(activeOrg);
+    if (!tpl?.arrayBuffer) return;
+    setSourceDocxBuffer(tpl.arrayBuffer);
+    setSourceDocxBlob(new Blob([tpl.arrayBuffer], {
+      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    }));
+    setHasEditedImportedDoc(false);
+    setActiveDoc(prev => ({
+      ...prev,
+      title: tpl.title || 'Official Word Template',
+      doc_type: tpl.docType || 'official_word_template'
+    }));
+    setViewMode('original');
+    addToast(`Loaded saved Word template "${tpl.title}"`, 'info');
+  };
+
+  const handleClearSavedTemplate = () => {
+    clearChapterDocxTemplate(activeOrg);
+    setSavedDocxTemplate(null);
+    addToast('Cleared saved Word template — Live Preview reverted to built-in layout.', 'info');
+  };
 
   const scheduleAutosave = useCallback(
     (json) => {
@@ -526,7 +612,12 @@ export default function DocumentationEditor({
               ? 'Edited copy active (original .docx remains preserved safely in storage).'
               : 'Viewing exact original Word format. Original format stays untouched until you switch to Editable and make changes.'}
           </span>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            {canEdit && (
+              <Button variant="primary" size="sm" onClick={handleSaveAsOfficialTemplate}>
+                <Check size={13} /> Save as Official Letter Template
+              </Button>
+            )}
             <Button variant={viewMode === 'original' ? 'primary' : 'secondary'} size="sm" onClick={() => setViewMode('original')}>
               <Eye size={13} /> Original
             </Button>
@@ -536,6 +627,39 @@ export default function DocumentationEditor({
             <Button variant={viewMode === 'compare' ? 'primary' : 'secondary'} size="sm" onClick={() => setViewMode('compare')}>
               <Columns size={13} /> Side-by-Side
             </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Active Saved Word Template Status Bar */}
+      {savedDocxTemplate && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            padding: '8px 14px',
+            borderRadius: 'var(--radius-sm)',
+            background: 'var(--color-success-soft, #ecfdf5)',
+            border: '1px solid rgba(16, 185, 129, 0.35)',
+            flexWrap: 'wrap'
+          }}
+        >
+          <span style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text)', fontWeight: 500 }}>
+            <strong>Active 100% Word Template:</strong> {savedDocxTemplate.title || savedDocxTemplate.fileName} (Headers, Footers &amp; XML preserved for Live Preview)
+          </span>
+          <div style={{ display: 'flex', gap: 6 }}>
+            {!sourceDocxBuffer && (
+              <Button variant="secondary" size="sm" onClick={handleLoadSavedTemplate}>
+                <Eye size={13} /> Preview Saved Template
+              </Button>
+            )}
+            {canEdit && (
+              <Button variant="ghost" size="sm" onClick={handleClearSavedTemplate}>
+                Clear Template
+              </Button>
+            )}
           </div>
         </div>
       )}

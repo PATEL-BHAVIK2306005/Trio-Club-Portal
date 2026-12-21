@@ -1,6 +1,11 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CLUB_CONFIGS } from '../data/teamData';
 import { getChapterBannerPalette } from './GdgocBanner';
+import {
+  getChapterDocxTemplate,
+  populateDocxTemplate,
+  SAVED_DOCX_TEMPLATE_EVENT
+} from '../services/docxTransferService';
 
 // Modern Feather/Lucide SVG Icons for clean, professional UI
 const Icons = {
@@ -152,6 +157,31 @@ export default function LetterControls({
   const mentorSigInputRef = useRef(null);
 
   const [activeTab, setActiveTab] = useState('fields'); // 'fields', 'signatures'
+  const [savedDocxTemplate, setSavedDocxTemplate] = useState(() => getChapterDocxTemplate(clubConfig?.id));
+
+  useEffect(() => {
+    const sync = () => setSavedDocxTemplate(getChapterDocxTemplate(clubConfig?.id));
+    sync();
+    window.addEventListener(SAVED_DOCX_TEMPLATE_EVENT, sync);
+    return () => window.removeEventListener(SAVED_DOCX_TEMPLATE_EVENT, sync);
+  }, [clubConfig?.id]);
+
+  const handleDownloadPersonalizedDocx = async () => {
+    if (!savedDocxTemplate?.arrayBuffer) return;
+    const { blob } = await populateDocxTemplate(
+      savedDocxTemplate.arrayBuffer,
+      member,
+      config,
+      clubConfig
+    );
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const safeName = (member?.name || savedDocxTemplate.title || 'letter').replace(/[^a-z0-9_-]/gi, '_');
+    a.download = `${safeName}.docx`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const handleFileUpload = (e, callback) => {
     const file = e.target.files[0];
@@ -204,6 +234,62 @@ export default function LetterControls({
         {/* TAB 1: LETTER FIELDS */}
         {activeTab === 'fields' && (
           <div className="fields-controls-container">
+
+            {/* SAVED 100% WORD (.DOCX) TEMPLATE ENGINE SWITCH */}
+            {savedDocxTemplate && (
+              <div className="controls-section-card" style={{ borderColor: 'rgba(16, 185, 129, 0.45)', background: 'rgba(16, 185, 129, 0.04)' }}>
+                <div className="section-card-header">
+                  <div className="section-header-left">
+                    <span className="section-icon-badge"><Icons.FileText /></span>
+                    <div>
+                      <h4 className="section-card-title">100% Word (.docx) Template</h4>
+                      <span className="section-card-desc">
+                        Active: <strong>{savedDocxTemplate.title || savedDocxTemplate.fileName}</strong> (Headers, Footers &amp; XML)
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    style={{ height: 28, padding: '0 10px', fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                    onClick={handleDownloadPersonalizedDocx}
+                    disabled={!member}
+                  >
+                    <Icons.Download /> Download .docx
+                  </button>
+                </div>
+
+                <div className="letter-type-toggle-row" role="radiogroup" aria-label="Template Source">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={(config.templateSource || 'saved_docx') !== 'builtin'}
+                    className={`letter-type-option ${(config.templateSource || 'saved_docx') !== 'builtin' ? 'active' : ''}`}
+                    onClick={() => onChangeConfig('templateSource', 'saved_docx')}
+                  >
+                    <span className="letter-type-dot joining-dot" />
+                    <span>
+                      <strong>Saved Word (.docx)</strong>
+                      <small>100% exact Word layout + XML</small>
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={config.templateSource === 'builtin'}
+                    className={`letter-type-option ${config.templateSource === 'builtin' ? 'active' : ''}`}
+                    onClick={() => onChangeConfig('templateSource', 'builtin')}
+                  >
+                    <span className="letter-type-dot" />
+                    <span>
+                      <strong>Built-in Layout</strong>
+                      <small>Standard QCC HTML template</small>
+                    </span>
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* SECTION 0: LETTER TYPE SELECTOR */}
             <div className="controls-section-card">

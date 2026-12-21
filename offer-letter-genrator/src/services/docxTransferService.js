@@ -508,3 +508,280 @@ export function computeRoundTripDiff(originalFidelity, tiptapJson) {
       : `${originalFidelity?.warnings?.length || 0} original Word feature(s) (e.g. headers/textboxes/charts) were flattened or excluded from Editable mode.`
   };
 }
+
+// ============================================================================
+// 100% WORD (.DOCX) SAVED TEMPLATE STORAGE & XML MERGE-FIELD ENGINE
+// ============================================================================
+
+export const SAVED_DOCX_TEMPLATE_EVENT = 'qcc-docx-template-updated';
+const SAVED_DOCX_STORAGE_PREFIX = 'qcc_saved_docx_template_v1_';
+
+function arrayBufferToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+function base64ToArrayBuffer(base64) {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
+function escapeXmlValue(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function dispatchDocxTemplateUpdated(chapter) {
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(new CustomEvent(SAVED_DOCX_TEMPLATE_EVENT, { detail: { chapter } }));
+  }
+}
+
+/**
+ * Save an untouched .docx ArrayBuffer as the active Official Letter Template for a chapter.
+ * Preserves all headers, footers, XML parts, styles, borders, fonts, and embedded images.
+ */
+export function saveChapterDocxTemplate(chapter, { arrayBuffer, fileName = 'official-template.docx', title = 'Official Letter Template', docType = 'offer_letter', updatedBy = 'Admin' }) {
+  if (!chapter || !arrayBuffer) {
+    throw new Error('Chapter and .docx buffer are required to save template.');
+  }
+  const base64 = arrayBufferToBase64(arrayBuffer);
+  const record = {
+    chapter,
+    fileName,
+    title,
+    docType,
+    base64,
+    size: arrayBuffer.byteLength,
+    updatedAt: new Date().toISOString(),
+    updatedBy
+  };
+
+  try {
+    localStorage.setItem(`${SAVED_DOCX_STORAGE_PREFIX}${chapter}`, JSON.stringify(record));
+  } catch (err) {
+    throw new Error('Template file is too large for browser storage. Please keep embedded images under ~3 MB.');
+  }
+
+  dispatchDocxTemplateUpdated(chapter);
+  return record;
+}
+
+/**
+ * Retrieve the saved .docx Official Letter Template for a chapter, or null if none is saved.
+ */
+export function getChapterDocxTemplate(chapter) {
+  if (!chapter) return null;
+  try {
+    const raw = localStorage.getItem(`${SAVED_DOCX_STORAGE_PREFIX}${chapter}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.base64) return null;
+    return {
+      ...parsed,
+      arrayBuffer: base64ToArrayBuffer(parsed.base64)
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Remove the saved .docx Official Letter Template for a chapter.
+ */
+export function clearChapterDocxTemplate(chapter) {
+  if (!chapter) return;
+  try {
+    localStorage.removeItem(`${SAVED_DOCX_STORAGE_PREFIX}${chapter}`);
+  } catch {
+    // ignore
+  }
+  dispatchDocxTemplateUpdated(chapter);
+}
+
+/**
+ * Build a case-insensitive lookup dictionary of merge-field placeholders for a member + config + club.
+ */
+function buildDocxMergeMap(member = {}, config = {}, clubConfig = {}) {
+  const activeClub = clubConfig || {};
+  const today = config.issueDate || new Date().toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  });
+  const refNo = member?.letterRefId || config.letterRefId || `${activeClub.refPrefix || 'QCC'}-${member?._id?.substring(0, 5) || '001'}`;
+  const isCoLead = Boolean(member?.isCoLead);
+  const designation = member?.customTitle || (isCoLead ? 'CO-LEAD' : 'CORE TEAM MEMBER');
+  const department = member?.department || 'Core Operations';
+  const roleDisplay = `${designation} - ${department}`;
+  const semester = member?.semester ? `Semester ${member.semester}` : '';
+  const tenure = config.tenure || 'Academic Year 2026 – 2027';
+  const chapterEmail = config.chapterEmail || activeClub.email || '';
+  const studentEmail = member?.email || config.studentEmail || '';
+  const responsibilities = Array.isArray(member?.responsibilities) ? member.responsibilities : [];
+  const terminationDate = config.terminationDate?.trim() || today;
+  const terminationReason = config.terminationReason?.trim() || 'Tenure Completion / Administrative Conclusion';
+
+  const entries = {
+    name: member?.name || '',
+    member_name: member?.name || '',
+    full_name: member?.name || '',
+    role: roleDisplay,
+    designation,
+    department,
+    semester,
+    branch: member?.branch || 'B.Tech CSE',
+    enrollment: member?.enrollment || member?.enrollmentNumber || '',
+    email: studentEmail,
+    student_email: studentEmail,
+    ref_no: refNo,
+    ref_number: refNo,
+    letter_ref: refNo,
+    date: today,
+    issue_date: today,
+    tenure,
+    club_name: activeClub.name || '',
+    chapter_name: activeClub.name || '',
+    chapter_email: chapterEmail,
+    location: activeClub.location || 'ITM (sls) Baroda University, Vadodara, Gujarat',
+    organizer_name: config.organizerName || activeClub.organizer?.name || '',
+    advisor_name: config.advisorName || activeClub.advisor?.name || '',
+    mentor_name: config.mentorName || activeClub.mentor?.name || '',
+    termination_date: terminationDate,
+    termination_reason: terminationReason,
+    responsibility_1: responsibilities[0] || '',
+    responsibility_2: responsibilities[1] || '',
+    responsibility_3: responsibilities[2] || ''
+  };
+
+  return entries;
+}
+
+/**
+ * Replace {{KEY}} placeholders inside a Word XML string, handling Word's split <w:t> runs
+ * so formatting (<w:rPr>) is preserved while headers, footers, and document XML stay valid.
+ */
+function replacePlaceholdersInWordXml(xmlText, mergeMap) {
+  if (!xmlText || !xmlText.includes('{{')) return xmlText;
+
+  // Normalize contiguous <w:t> runs inside each paragraph when {{...}} spans multiple runs
+  const normalized = xmlText.replace(/<w:p\b[\s\S]*?<\/w:p>/g, (paraXml) => {
+    if (!paraXml.includes('{{')) return paraXml;
+
+    // Extract all <w:t ...>text</w:t> segments in order
+    const tRegex = /(<w:t(?:\s+[^>]*)?>)([\s\S]*?)(<\/w:t>)/g;
+    const matches = [];
+    let m;
+    while ((m = tRegex.exec(paraXml)) !== null) {
+      matches.push({
+        fullStart: m.index,
+        fullEnd: m.index + m[0].length,
+        openTag: m[1],
+        text: m[2],
+        closeTag: m[3]
+      });
+    }
+    if (matches.length === 0) return paraXml;
+
+    const combined = matches.map((x) => x.text).join('');
+    if (!/\{\{\s*[a-zA-Z0-9_]+\s*\}\}/.test(combined)) return paraXml;
+
+    // If a placeholder is already intact inside single <w:t> tags, direct replacement suffices.
+    // Otherwise, check if any placeholder crosses <w:t> boundaries and coalesce into the first <w:t> of that span.
+    const replacedCombined = combined.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (raw, key) => {
+      const normalizedKey = key.toLowerCase();
+      return Object.prototype.hasOwnProperty.call(mergeMap, normalizedKey)
+        ? escapeXmlValue(mergeMap[normalizedKey])
+        : raw;
+    });
+
+    if (replacedCombined === combined) return paraXml;
+
+    // Distribute: put replacedCombined in the first <w:t> with xml:space="preserve" and empty subsequent <w:t>
+    // ONLY when a placeholder actually spanned runs; otherwise do per-node replacement to keep mixed bold/color runs.
+    const anyIntactChange = matches.some((seg) =>
+      /\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/.test(seg.text)
+    );
+
+    if (anyIntactChange) {
+      let out = '';
+      let cursor = 0;
+      for (const seg of matches) {
+        out += paraXml.slice(cursor, seg.fullStart);
+        const updatedText = seg.text.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (raw, key) => {
+          const normalizedKey = key.toLowerCase();
+          return Object.prototype.hasOwnProperty.call(mergeMap, normalizedKey)
+            ? escapeXmlValue(mergeMap[normalizedKey])
+            : raw;
+        });
+        out += `${seg.openTag}${updatedText}${seg.closeTag}`;
+        cursor = seg.fullEnd;
+      }
+      out += paraXml.slice(cursor);
+      // If all placeholders were resolved, return; otherwise fall through to cross-run merge
+      if (!/\{\{\s*[a-zA-Z0-9_]+\s*\}\}/.test(out)) return out;
+    }
+
+    // Cross-run fallback: put full replaced paragraph text in first <w:t> and clear remaining <w:t> in this paragraph
+    let out = '';
+    let cursor = 0;
+    matches.forEach((seg, idx) => {
+      out += paraXml.slice(cursor, seg.fullStart);
+      const openTag = idx === 0 && !seg.openTag.includes('xml:space')
+        ? seg.openTag.replace('<w:t', '<w:t xml:space="preserve"')
+        : seg.openTag;
+      out += `${openTag}${idx === 0 ? replacedCombined : ''}${seg.closeTag}`;
+      cursor = seg.fullEnd;
+    });
+    out += paraXml.slice(cursor);
+    return out;
+  });
+
+  return normalized;
+}
+
+/**
+ * Populate a saved .docx ArrayBuffer with member, config, and chapter merge fields
+ * across word/document.xml, word/header*.xml, word/footer*.xml, footnotes, and endnotes.
+ * Returns { arrayBuffer, blob }.
+ */
+export async function populateDocxTemplate(templateArrayBuffer, member, config = {}, clubConfig = {}) {
+  const zip = await JSZip.loadAsync(templateArrayBuffer);
+  const mergeMap = buildDocxMergeMap(member, config, clubConfig);
+
+  const xmlTargets = Object.keys(zip.files).filter((name) =>
+    /^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/i.test(name)
+  );
+
+  await Promise.all(
+    xmlTargets.map(async (xmlPath) => {
+      const file = zip.file(xmlPath);
+      if (!file) return;
+      const xmlContent = await file.async('string');
+      if (xmlContent.includes('{{')) {
+        const updatedXml = replacePlaceholdersInWordXml(xmlContent, mergeMap);
+        zip.file(xmlPath, updatedXml);
+      }
+    })
+  );
+
+  const arrayBuffer = await zip.generateAsync({ type: 'arraybuffer' });
+  const blob = new Blob([arrayBuffer], {
+    type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  });
+
+  return { arrayBuffer, blob };
+}
