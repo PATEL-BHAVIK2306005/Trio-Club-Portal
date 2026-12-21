@@ -35,6 +35,9 @@ import AuditLogModal from './components/v4/AuditLogModal';
 import EventCheckInModal from './components/v4/EventCheckInModal';
 import Sidebar from './components/layout/Sidebar';
 import TopBar from './components/layout/TopBar';
+import MemberPublicPortal from './components/member/MemberPublicPortal';
+import PublicPortalPage from './components/public/PublicPortalPage';
+import { getAllowedModulesForUser, isModuleAllowed } from './config/modulePermissions';
 import awsChipLogo from './assets/aws_chip_logo.png';
 import {
   LayoutDashboard,
@@ -1714,8 +1717,31 @@ function App() {
     );
   }
 
-  // If user is not authenticated, show redesigned AuthPortal
+  // If user is not authenticated, allow ONLY standalone Public Page (/public or ?page=public); block all internal modules
   if (!currentUser) {
+    const isPublicRoute = typeof window !== 'undefined' && (
+      window.location.pathname.replace(/\/+$/, '').endsWith('/public') ||
+      new URLSearchParams(window.location.search).get('page') === 'public'
+    );
+    if (isPublicRoute) {
+      return (
+        <div className={`app-root theme-${activeOrg.toLowerCase().replace('_', '-')} app-theme-${appTheme}`} data-theme={appTheme} style={{ minHeight: '100vh', background: 'var(--color-bg)', color: 'var(--color-text)' }}>
+          <PublicPortalPage
+            standalone
+            activeOrg={activeOrg}
+            clubConfigs={CLUB_CONFIGS}
+            onOpenPublicVerify={() => {
+              setPublicVerifyId('DEMO-VERIFY');
+              if (typeof window !== 'undefined') window.history.pushState(null, '', '/verify');
+            }}
+            onSignIn={() => {
+              if (typeof window !== 'undefined') window.history.pushState(null, '', '/');
+              window.location.reload();
+            }}
+          />
+        </div>
+      );
+    }
     return (
       <AuthPortal
         theme={appTheme}
@@ -1762,6 +1788,12 @@ function App() {
   const availableChaptersList = Object.keys(CLUB_CONFIGS).filter(key => visibleChapters[key] !== false);
   const activeOrgMembersCount = members.filter(m => (m.organization || 'AWS_SBG') === activeOrg).length;
 
+  const activeAllowedModules = getAllowedModulesForUser(currentUser);
+  const canAccessCurrentView = !Array.isArray(activeAllowedModules) ||
+    currentView === 'public_page' ||
+    currentView === 'member_portal' ||
+    isModuleAllowed(currentView, activeAllowedModules);
+
   return (
     <div className={`app-root theme-${activeOrg.toLowerCase().replace('_', '-')} donezo-theme-root app-theme-${appTheme} role-view-${userRole.toLowerCase()}`} data-theme={appTheme}>
       <div className="donezo-app-layout" style={{ display: 'flex', minHeight: '100vh', background: 'var(--color-bg)', color: 'var(--color-text)' }}>
@@ -1783,6 +1815,7 @@ function App() {
           isDocProvider={isDocProvider}
           isDeveloper={isDeveloper}
           isCoreMember={isCoreMember}
+          allowedModules={activeAllowedModules}
           rolePerspectiveBadge={rolePerspectiveBadge}
           activeOrgMembersCount={activeOrgMembersCount}
           certificatesCount={certificates.length}
@@ -1965,8 +1998,44 @@ function App() {
               </main>
             )}
 
+            {/* VIEW: PUBLIC PAGE (News, Events & Updates — Internal modules strictly blocked) */}
+            {currentView === 'public_page' && (
+              <PublicPortalPage
+                activeOrg={activeOrg}
+                clubConfigs={CLUB_CONFIGS}
+                onOpenPublicVerify={() => {
+                  setPublicVerifyId('DEMO-VERIFY');
+                  if (typeof window !== 'undefined') window.history.pushState(null, '', '?verify=DEMO-VERIFY');
+                }}
+              />
+            )}
+
+            {/* VIEW: MEMBER PUBLIC PORTAL (Promoted / Restricted Member View) */}
+            {(currentView === 'member_portal' || !canAccessCurrentView) && (
+              <MemberPublicPortal
+                currentUser={currentUser}
+                activeOrg={activeOrg}
+                activeClub={activeClub}
+                allowedModules={activeAllowedModules}
+                onOpenModule={(modId) => {
+                  if (modId === 'club_queries') {
+                    setIsQueryModalOpen(true);
+                  } else if (modId === 'verify_qr') {
+                    setPublicVerifyId('DEMO-VERIFY');
+                    if (typeof window !== 'undefined') window.history.pushState(null, '', '?verify=DEMO-VERIFY');
+                  } else if (modId === 'email_dispatch') {
+                    setIsCertifierEmailModalOpen(true);
+                  } else if (modId === 'event_checkin') {
+                    setIsEventCheckInOpen(true);
+                  } else {
+                    setCurrentView(modId);
+                  }
+                }}
+              />
+            )}
+
             {/* VIEW: MY SPACE */}
-            {currentView === 'my_space' && (
+            {currentView === 'my_space' && canAccessCurrentView && (
               <MySpaceView
                 currentUser={currentUser}
                 members={members}

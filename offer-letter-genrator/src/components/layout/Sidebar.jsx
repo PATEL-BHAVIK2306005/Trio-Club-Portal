@@ -64,7 +64,8 @@ function Sidebar({
   onOpenAuditLogs,
   onOpenEventCheckIn,
   onLogout,
-  storageUsedMb
+  storageUsedMb,
+  allowedModules = null
 }) {
   const [isCollapsed, setIsCollapsed] = useState(() => {
     try {
@@ -114,7 +115,22 @@ function Sidebar({
     return <Globe size={size} />;
   };
 
+  const canSeeModule = (moduleId) => {
+    if (moduleId === 'public_page') return true;
+    if (!Array.isArray(allowedModules)) return true;
+    return allowedModules.includes(moduleId);
+  };
+
   const workspaceItems = [
+    {
+      id: 'member_portal',
+      label: 'Member Portal',
+      icon: UserCheck,
+      visible: Array.isArray(allowedModules) || isCoreMember,
+      active: currentView === 'member_portal',
+      tooltip: 'Your unlocked chapter modules',
+      onClick: () => navigate('member_portal')
+    },
     {
       id: 'dashboard',
       label: isCoreMember ? 'My Overview' : isDeveloper ? 'Telemetry & Health' : 'Dashboard',
@@ -122,6 +138,15 @@ function Sidebar({
       visible: true,
       active: currentView === 'dashboard',
       onClick: () => navigate('dashboard')
+    },
+    {
+      id: 'public_page',
+      label: 'View Public Page',
+      icon: Globe,
+      visible: true,
+      active: currentView === 'public_page',
+      tooltip: 'Public News, Events & Chapter Updates',
+      onClick: () => navigate('public_page')
     },
     {
       id: 'letter_studio',
@@ -188,7 +213,7 @@ function Sidebar({
       tooltip: 'My Offer Letter, Certificates & Tickets',
       onClick: () => navigate('my_space')
     }
-  ].filter(item => item.visible);
+  ].filter(item => item.visible && canSeeModule(item.id));
 
   const adminItems = [
     {
@@ -278,7 +303,7 @@ function Sidebar({
         onSetMobileDrawerOpen(false);
       }
     }
-  ].filter(item => item.visible);
+  ].filter(item => item.visible && (!Array.isArray(allowedModules) || canSeeModule(item.id)));
 
   return (
     <>

@@ -1,5 +1,10 @@
 import { supabase } from '../../lib/supabaseClient';
 import { verifyLocalFallbackCaptcha } from './CaptchaCard';
+import {
+  generateRegistrationToken,
+  sendSuperAdminRegistrationAlert,
+  sendRegistrationConfirmationEmail
+} from '../../services/registrationEmailService';
 
 export const PRIVILEGED_MFA_ROLES = ['admin', 'treasurer', 'super_admin'];
 
@@ -8,6 +13,30 @@ export const CHAPTER_OPTIONS = [
   { code: 'TECHNO_LAB', label: 'Techno Lab', short: 'Techno Lab' },
   { code: 'GDGOC', label: 'Google Developer Groups on Campus', short: 'GDGoC' }
 ];
+
+export const TRACK_OPTIONS = [
+  'Core Leadership',
+  'Cloud & DevOps',
+  'Web Development',
+  'AI / ML & Data',
+  'App Development',
+  'UI/UX & Design',
+  'PR, Media & Content',
+  'Events & Operations'
+];
+
+export const SEMESTER_OPTIONS = [
+  'Semester 1',
+  'Semester 2',
+  'Semester 3',
+  'Semester 4',
+  'Semester 5',
+  'Semester 6',
+  'Semester 7',
+  'Semester 8'
+];
+
+export const PENDING_ONBOARDING_KEY = 'qcc_pending_onboarding_requests_v1';
 
 const LOCKOUT_MAX_ATTEMPTS = 5;
 const LOCKOUT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
@@ -319,33 +348,50 @@ export async function signInWithSupabase({ identifier, password, captchaToken })
 
 /**
  * Request Access (Sign Up) — role is NEVER selectable and always defaults to 'member' / 'pending'.
+ * Captures all 10 onboarding details in Supabase metadata and caches a non-sensitive copy locally
+ * so the User Admin console can inspect every detail immediately.
  */
 export async function requestAccessWithSupabase({
   fullName,
   email,
   enrollmentNumber,
+  phone,
   chapterCode,
   department,
+  semester,
+  trackInterest,
+  profileUrl,
+  statement,
   password,
   captchaToken
 }) {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const registrationToken = generateRegistrationToken();
   const redirectTo = typeof window !== 'undefined'
     ? `${window.location.origin}/`
     : undefined;
 
+  const onboardingMeta = {
+    registration_token: registrationToken,
+    full_name: String(fullName || '').trim(),
+    enrollment_number: String(enrollmentNumber || '').trim(),
+    phone: String(phone || '').trim(),
+    chapter_code: chapterCode,
+    department: String(department || '').trim(),
+    semester: String(semester || '').trim(),
+    track_interest: String(trackInterest || '').trim(),
+    profile_url: String(profileUrl || '').trim(),
+    statement: String(statement || '').trim()
+    // Note: role is intentionally omitted; DB trigger always assigns 'member' + 'pending'
+  };
+
   const { data, error } = await supabase.auth.signUp({
-    email: String(email || '').trim().toLowerCase(),
+    email: cleanEmail,
     password,
     options: {
       captchaToken: captchaToken || undefined,
       emailRedirectTo: redirectTo,
-      data: {
-        full_name: String(fullName || '').trim(),
-        enrollment_number: String(enrollmentNumber || '').trim(),
-        chapter_code: chapterCode,
-        department: String(department || '').trim()
-        // Note: role is intentionally omitted; DB trigger always assigns 'member' + 'pending'
-      }
+      data: onboardingMeta
     }
   });
 
@@ -353,7 +399,49 @@ export async function requestAccessWithSupabase({
     return { ok: false, error: error.message || 'Unable to submit access request. Please try again.' };
   }
 
-  return { ok: true, user: data?.user || null };
+  const recordForPortal = {
+    id: data?.user?.id || `onb-${Date.now()}`,
+    registration_token: registrationToken,
+    full_name: onboardingMeta.full_name,
+    email: cleanEmail,
+    enrollment: onboardingMeta.enrollment_number,
+    phone: onboardingMeta.phone,
+    chapter: onboardingMeta.chapter_code,
+    department: onboardingMeta.department,
+    semester: onboardingMeta.semester,
+    track_interest: onboardingMeta.track_interest,
+    profile_url: onboardingMeta.profile_url,
+    statement: onboardingMeta.statement,
+    role: 'member',
+    status: 'pending',
+    created_at: new Date().toISOString(),
+    source: 'onboarding'
+  };
+
+  // Best-effort local cache of non-sensitive onboarding details for immediate User Admin inspection
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = localStorage.getItem(PENDING_ONBOARDING_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      const next = [
+        recordForPortal,
+        ...(Array.isArray(list) ? list.filter((item) => item?.email !== cleanEmail) : [])
+      ];
+      localStorage.setItem(PENDING_ONBOARDING_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  // Send Super Admin alert + 11th separate Confirmation Email to User (best-effort, non-blocking)
+  Promise.allSettled([
+    sendSuperAdminRegistrationAlert({ token: registrationToken, user: recordForPortal }),
+    sendRegistrationConfirmationEmail({ token: registrationToken, user: recordForPortal })
+  ]).catch(() => {
+    // non-fatal; token is already shown to user and stored in portal
+  });
+
+  return { ok: true, user: data?.user || null, registrationToken };
 }
 
 export async function sendPasswordResetEmail({ email, captchaToken }) {
