@@ -1,11 +1,11 @@
 {
   "files": {
-    "main.css": "./static/css/main.791fe94c.css",
-    "main.js": "./static/js/main.eed9d2b3.js",
+    "main.css": "./static/css/main.a9e572e8.css",
+    "main.js": "./static/js/main.de383a3a.js",
     "static/js/444.75352b3f.chunk.js": "./static/js/444.75352b3f.chunk.js",
     "static/js/831.9da50992.chunk.js": "./static/js/831.9da50992.chunk.js",
     "static/css/989.47ef4a65.chunk.css": "./static/css/989.47ef4a65.chunk.css",
-    "static/js/989.d40e9304.chunk.js": "./static/js/989.d40e9304.chunk.js",
+    "static/js/989.296e8adf.chunk.js": "./static/js/989.296e8adf.chunk.js",
     "static/css/217.47ef4a65.chunk.css": "./static/css/217.47ef4a65.chunk.css",
     "static/js/217.a9eb6426.chunk.js": "./static/js/217.a9eb6426.chunk.js",
     "static/js/74.62c0578a.chunk.js": "./static/js/74.62c0578a.chunk.js",
@@ -17,12 +17,12 @@
     "static/media/qcc_app_icon.jpg": "./static/media/qcc_app_icon.c485906159ea46eef404.jpg",
     "static/media/techno_lab_logo.png": "./static/media/techno_lab_logo.f46decf3d4590a0ac238.png",
     "index.html": "./index.html",
-    "main.791fe94c.css.map": "./static/css/main.791fe94c.css.map",
-    "main.eed9d2b3.js.map": "./static/js/main.eed9d2b3.js.map",
+    "main.a9e572e8.css.map": "./static/css/main.a9e572e8.css.map",
+    "main.de383a3a.js.map": "./static/js/main.de383a3a.js.map",
     "444.75352b3f.chunk.js.map": "./static/js/444.75352b3f.chunk.js.map",
     "831.9da50992.chunk.js.map": "./static/js/831.9da50992.chunk.js.map",
     "989.47ef4a65.chunk.css.map": "./static/css/989.47ef4a65.chunk.css.map",
-    "989.d40e9304.chunk.js.map": "./static/js/989.d40e9304.chunk.js.map",
+    "989.296e8adf.chunk.js.map": "./static/js/989.296e8adf.chunk.js.map",
     "217.47ef4a65.chunk.css.map": "./static/css/217.47ef4a65.chunk.css.map",
     "217.a9eb6426.chunk.js.map": "./static/js/217.a9eb6426.chunk.js.map",
     "74.62c0578a.chunk.js.map": "./static/js/74.62c0578a.chunk.js.map",
@@ -33,7 +33,7 @@
     "337.f0084f82.chunk.js.map": "./static/js/337.f0084f82.chunk.js.map"
   },
   "entrypoints": [
-    "static/css/main.791fe94c.css",
-    "static/js/main.eed9d2b3.js"
+    "static/css/main.a9e572e8.css",
+    "static/js/main.de383a3a.js"
   ]
 }
