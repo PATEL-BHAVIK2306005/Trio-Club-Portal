@@ -22,6 +22,8 @@ import {
   X,
   Check,
   UserCheck,
+  UserCog,
+  CalendarDays,
   History
 } from 'lucide-react';
 import { APP_NAME, APP_SUBTITLE } from '../../config/brand';
@@ -199,6 +201,24 @@ function Sidebar({
         onOpenSuperAdmin();
         onSetMobileDrawerOpen(false);
       }
+    },
+    {
+      id: 'user_admin',
+      label: 'User Admin',
+      icon: UserCog,
+      visible: isAdmin,
+      active: currentView === 'user_admin',
+      tooltip: 'Registration Approvals, Roles, Status & Password Resets',
+      onClick: () => navigate('user_admin')
+    },
+    {
+      id: 'event_management',
+      label: 'Event Management',
+      icon: CalendarDays,
+      visible: isAdmin || isCoLeads,
+      active: currentView === 'event_management',
+      tooltip: 'Create, Schedule & Manage Chapter Events',
+      onClick: () => navigate('event_management')
     },
     {
       id: 'email_dispatch',

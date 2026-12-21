@@ -71,6 +71,8 @@ const SuperAdminConsole = lazy(() => import('./components/SuperAdminConsole'));
 const CertificateStudio = lazy(() => import('./components/certificates/CertificateStudio'));
 const TreasurerFinanceHub = lazy(() => import('./components/finance/TreasurerFinanceHub.jsx'));
 const DirectorsLeadsHub = lazy(() => import('./components/directors/DirectorsLeadsHub.jsx'));
+const UserAdminHub = lazy(() => import('./components/admin/UserAdminHub.jsx'));
+const EventManagementHub = lazy(() => import('./components/admin/EventManagementHub.jsx'));
 
 const API_BASE_URL = process.env.REACT_APP_API_URL || (window.location.hostname === 'localhost' ? 'http://localhost:5000/api' : '/api');
 
@@ -2078,6 +2080,31 @@ function App() {
                     appTheme={appTheme}
                     onToggleTheme={toggleAppTheme}
                     onClose={() => setCurrentView('dashboard')}
+                  />
+                </Suspense>
+              </main>
+            )}
+
+            {/* VIEW: USER ADMIN (APPROVALS, ROLES, STATUS, PASSWORD RESETS) */}
+            {currentView === 'user_admin' && (
+              <main className="team-mgmt-layout no-print" style={{ padding: 0 }}>
+                <Suspense fallback={<div style={{ padding: 24 }}>Loading User Admin...</div>}>
+                  <UserAdminHub
+                    activeOrg={activeOrg}
+                    members={members}
+                    currentUser={currentUser}
+                  />
+                </Suspense>
+              </main>
+            )}
+
+            {/* VIEW: EVENT MANAGEMENT */}
+            {currentView === 'event_management' && (
+              <main className="team-mgmt-layout no-print" style={{ padding: 0 }}>
+                <Suspense fallback={<div style={{ padding: 24 }}>Loading Event Management...</div>}>
+                  <EventManagementHub
+                    activeOrg={activeOrg}
+                    onOpenEventCheckIn={() => setIsEventCheckInOpen(true)}
                   />
                 </Suspense>
               </main>
