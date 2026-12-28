@@ -107,6 +107,31 @@ async function verifySupabaseJwt(req) {
   return { ok: true, user, profile };
 }
 
+async function fetchSmtpSecretFromSupabase(clubId) {
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.REACT_APP_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceKey) return null;
+
+  try {
+    const targetId = clubId || 'DEFAULT';
+    const url = `${supabaseUrl}/rest/v1/server_smtp_secrets?club_id=in.(${encodeURIComponent(targetId)},DEFAULT)&select=club_id,smtp_user,smtp_pass`;
+    const r = await fetch(url, {
+      headers: {
+        Authorization: `Bearer ${serviceKey}`,
+        apikey: serviceKey
+      }
+    });
+    if (!r.ok) return null;
+    const rows = await r.json();
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+    const exact = rows.find((row) => row.club_id === targetId);
+    const fallback = rows.find((row) => row.club_id === 'DEFAULT');
+    return exact || fallback || null;
+  } catch {
+    return null;
+  }
+}
+
 module.exports = async (req, res) => {
   applyCors(req, res);
 
@@ -152,7 +177,12 @@ module.exports = async (req, res) => {
     let authUser = '';
     let authPass = '';
 
-    if (clubId === 'AWS_SBG') {
+    // 1. First try private server-side Supabase table (server_smtp_secrets) via SUPABASE_SERVICE_ROLE_KEY
+    const dbSecret = await fetchSmtpSecretFromSupabase(clubId);
+    if (dbSecret?.smtp_user && dbSecret?.smtp_pass) {
+      authUser = String(dbSecret.smtp_user).trim();
+      authPass = String(dbSecret.smtp_pass).replace(/\s+/g, '');
+    } else if (clubId === 'AWS_SBG') {
       authUser = (process.env.AWS_EMAIL_USER || universalUser).trim();
       authPass = String(process.env.AWS_EMAIL_PASS || universalPass).replace(/\s+/g, '');
     } else if (clubId === 'TECHNO_LAB') {
@@ -229,10 +259,16 @@ module.exports = async (req, res) => {
     });
   } catch (err) {
     console.error('[send-offer-letter] SMTP dispatch error:', err.message);
+    const code = err?.code || '';
+    const responseCode = err?.responseCode ? ` (${err.responseCode})` : '';
+    const rawMsg = String(err?.message || 'Unknown SMTP error').slice(0, 180);
     return res.status(500).json({
       success: false,
       dispatched: false,
-      error: 'Failed to dispatch email.'
+      error: `Failed to dispatch email${code ? ` [${code}${responseCode}]` : ''}: ${rawMsg}`,
+      hint: code === 'EAUTH'
+        ? 'Check EMAIL_USER / EMAIL_PASS (and AWS_EMAIL_USER / AWS_EMAIL_PASS) in Vercel Environment Variables and redeploy.'
+        : undefined
     });
   }
 };

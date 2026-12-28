@@ -27,7 +27,7 @@ export function getMasterSmtpConfig() {
 }
 
 export async function saveMasterSmtpConfig(cfg) {
-  // Non-secret sender address, display name & EmailJS metadata only (SMTP passwords live strictly in server env vars)
+  // Non-secret sender address, display name & EmailJS metadata only (SMTP passwords live strictly in server env vars / private DB)
   const sanitized = {
     awsEmail: (cfg?.awsEmail || DEFAULT_SENDER_EMAIL).trim(),
     technoEmail: (cfg?.technoEmail || DEFAULT_SENDER_EMAIL).trim(),
@@ -57,6 +57,44 @@ export async function saveMasterSmtpConfig(cfg) {
     console.warn('[Supabase SMTP Sync Notice]:', e?.message || e);
   }
   return sanitized;
+}
+
+/**
+ * Write-only secure helper: saves a chapter's SMTP email & 16-char Google App Password
+ * directly into the RLS-locked `server_smtp_secrets` table via the serverless admin API.
+ * No SQL required for non-tech Super Admins; password is never returned to the browser.
+ */
+export async function saveSmtpSecretToServer({ clubId, smtpUser, smtpPass }) {
+  const cleanPass = String(smtpPass || '').replace(/\s+/g, '');
+  if (!cleanPass) return { ok: true, skipped: true };
+
+  const { data: sessionData } = await supabase.auth.getSession();
+  const accessToken = sessionData?.session?.access_token;
+  if (!accessToken) {
+    return { ok: false, error: 'Please sign in as Super Admin to save SMTP credentials.' };
+  }
+
+  try {
+    const res = await fetch('/api/admin/save-smtp-secret', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`
+      },
+      body: JSON.stringify({
+        clubId: clubId || 'DEFAULT',
+        smtpUser: String(smtpUser || '').trim(),
+        smtpPass: cleanPass
+      })
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json?.ok) {
+      return { ok: false, error: json?.error || `HTTP ${res.status}` };
+    }
+    return { ok: true, clubId: json.clubId, smtpUser: json.smtpUser };
+  } catch (err) {
+    return { ok: false, error: err?.message || 'Network error saving SMTP secret.' };
+  }
 }
 
 export async function fetchMasterSmtpConfigFromSupabase() {

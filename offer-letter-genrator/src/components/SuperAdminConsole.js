@@ -3,7 +3,7 @@ import React, { useState, useEffect } from 'react';
 import Swal from 'sweetalert2';
 import { supabase } from '../lib/supabaseClient';
 import UsersTable from './UsersTable';
-import { getMasterSmtpConfig, saveMasterSmtpConfig, sendDirectReactEmail, sendWelcomeOnboardingEmail, fetchMasterSmtpConfigFromSupabase, subscribeToSmtpConfigRealtime } from '../services/reactEmailService';
+import { getMasterSmtpConfig, saveMasterSmtpConfig, saveSmtpSecretToServer, sendDirectReactEmail, sendWelcomeOnboardingEmail, fetchMasterSmtpConfigFromSupabase, subscribeToSmtpConfigRealtime } from '../services/reactEmailService';
 import { getStoredKeys, saveStoredKeys, generateAiEventIdea } from '../services/newsAndAiService';
 import { fetchCloudAdminUsers, saveCloudAdminUsers, subscribeToCloudAdminUsers } from '../services/supabaseService';
 
@@ -2651,15 +2651,66 @@ export default function SuperAdminConsole({
                         className="super-btn-primary"
                         onClick={async () => {
                           await saveMasterSmtpConfig(smtpConfig);
+                          const secretJobs = [];
+                          if (smtpConfig.masterAppPassword?.trim()) {
+                            secretJobs.push(saveSmtpSecretToServer({
+                              clubId: 'DEFAULT',
+                              smtpUser: smtpConfig.globalDefaultEmail || 'b04165330noreply@gmail.com',
+                              smtpPass: smtpConfig.masterAppPassword
+                            }));
+                          }
+                          if (smtpConfig.awsAppPassword?.trim()) {
+                            secretJobs.push(saveSmtpSecretToServer({
+                              clubId: 'AWS_SBG',
+                              smtpUser: smtpConfig.awsEmail || smtpConfig.globalDefaultEmail || 'b04165330noreply@gmail.com',
+                              smtpPass: smtpConfig.awsAppPassword
+                            }));
+                          }
+                          if (smtpConfig.technoAppPassword?.trim()) {
+                            secretJobs.push(saveSmtpSecretToServer({
+                              clubId: 'TECHNO_LAB',
+                              smtpUser: smtpConfig.technoEmail || smtpConfig.globalDefaultEmail || 'b04165330noreply@gmail.com',
+                              smtpPass: smtpConfig.technoAppPassword
+                            }));
+                          }
+                          if (smtpConfig.gdgocAppPassword?.trim()) {
+                            secretJobs.push(saveSmtpSecretToServer({
+                              clubId: 'GDGOC',
+                              smtpUser: smtpConfig.gdgocEmail || smtpConfig.globalDefaultEmail || 'b04165330noreply@gmail.com',
+                              smtpPass: smtpConfig.gdgocAppPassword
+                            }));
+                          }
+                          const results = await Promise.all(secretJobs);
+                          const failed = results.find((r) => !r.ok);
                           setIsSmtpCloudSynced(true);
-                          Swal.fire({
-                            icon: 'success',
-                            title: 'Default Sender Saved & Synced!',
-                            text: `"${smtpConfig.globalDefaultSenderName || 'ITMBU Trio Club Portal (No-Reply)'}" <${smtpConfig.globalDefaultEmail || 'b04165330noreply@gmail.com'}> is synced with Supabase.`,
-                            background: '#ffffff',
-                            color: '#0f172a',
-                            confirmButtonColor: '#0f172a'
-                          });
+                          if (failed) {
+                            Swal.fire({
+                              icon: 'warning',
+                              title: 'Sender Saved — Secret Notice',
+                              text: `Display name & emails synced, but private password vault returned: ${failed.error}`,
+                              background: '#ffffff',
+                              color: '#0f172a',
+                              confirmButtonColor: '#0f172a'
+                            });
+                          } else {
+                            setSmtpConfig((prev) => ({
+                              ...prev,
+                              masterAppPassword: '',
+                              awsAppPassword: '',
+                              technoAppPassword: '',
+                              gdgocAppPassword: ''
+                            }));
+                            Swal.fire({
+                              icon: 'success',
+                              title: 'Saved Directly to Supabase!',
+                              text: secretJobs.length > 0
+                                ? `Saved ${secretJobs.length} chapter password(s) securely to Supabase without SQL or redeploys.`
+                                : `"${smtpConfig.globalDefaultSenderName || 'ITMBU Trio Club Portal (No-Reply)'}" <${smtpConfig.globalDefaultEmail || 'b04165330noreply@gmail.com'}> is synced with Supabase.`,
+                              background: '#ffffff',
+                              color: '#0f172a',
+                              confirmButtonColor: '#0f172a'
+                            });
+                          }
                         }}
                       >
                         Save &amp; Sync All Chapters
