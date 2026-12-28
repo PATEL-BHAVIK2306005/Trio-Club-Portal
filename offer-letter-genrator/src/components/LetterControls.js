@@ -6,6 +6,7 @@ import {
   populateDocxTemplate,
   SAVED_DOCX_TEMPLATE_EVENT
 } from '../services/docxTransferService';
+import PdfTemplateOverlayModal from './docs/PdfTemplateOverlayModal';
 
 // Modern Feather/Lucide SVG Icons for clean, professional UI
 const Icons = {
@@ -158,6 +159,7 @@ export default function LetterControls({
 
   const [activeTab, setActiveTab] = useState('fields'); // 'fields', 'signatures'
   const [savedDocxTemplate, setSavedDocxTemplate] = useState(() => getChapterDocxTemplate(clubConfig?.id));
+  const [isPdfTemplateModalOpen, setIsPdfTemplateModalOpen] = useState(false);
 
   useEffect(() => {
     const sync = () => setSavedDocxTemplate(getChapterDocxTemplate(clubConfig?.id));
@@ -235,61 +237,81 @@ export default function LetterControls({
         {activeTab === 'fields' && (
           <div className="fields-controls-container">
 
-            {/* SAVED 100% WORD (.DOCX) TEMPLATE ENGINE SWITCH */}
-            {savedDocxTemplate && (
-              <div className="controls-section-card" style={{ borderColor: 'rgba(16, 185, 129, 0.45)', background: 'rgba(16, 185, 129, 0.04)' }}>
-                <div className="section-card-header">
-                  <div className="section-header-left">
-                    <span className="section-icon-badge"><Icons.FileText /></span>
-                    <div>
-                      <h4 className="section-card-title">100% Word (.docx) Template</h4>
-                      <span className="section-card-desc">
-                        Active: <strong>{savedDocxTemplate.title || savedDocxTemplate.fileName}</strong> (Headers, Footers &amp; XML)
-                      </span>
-                    </div>
+            {/* LOAD TEMPLATE SELECTOR (Built-in / Saved Word .docx / Uploaded PDF Overlay) */}
+            <div className="controls-section-card" style={{ borderColor: savedDocxTemplate ? 'rgba(16, 185, 129, 0.45)' : 'var(--color-border, #e2e8f0)', background: savedDocxTemplate ? 'rgba(16, 185, 129, 0.04)' : '#f8fafc' }}>
+              <div className="section-card-header" style={{ flexWrap: 'wrap', gap: 8 }}>
+                <div className="section-header-left">
+                  <span className="section-icon-badge"><Icons.FileText /></span>
+                  <div>
+                    <h4 className="section-card-title">Load Template</h4>
+                    <span className="section-card-desc">
+                      {savedDocxTemplate
+                        ? <>Word Active: <strong>{savedDocxTemplate.title || savedDocxTemplate.fileName}</strong></>
+                        : 'Select built-in layout, saved Word (.docx), or PDF overlay template.'}
+                    </span>
                   </div>
+                </div>
+                <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     className="btn-outline"
                     style={{ height: 28, padding: '0 10px', fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                    onClick={handleDownloadPersonalizedDocx}
-                    disabled={!member}
+                    onClick={() => setIsPdfTemplateModalOpen(true)}
                   >
-                    <Icons.Download /> Download .docx
+                    <Icons.FileText /> Upload / Load PDF
                   </button>
-                </div>
-
-                <div className="letter-type-toggle-row" role="radiogroup" aria-label="Template Source">
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={(config.templateSource || 'saved_docx') !== 'builtin'}
-                    className={`letter-type-option ${(config.templateSource || 'saved_docx') !== 'builtin' ? 'active' : ''}`}
-                    onClick={() => onChangeConfig('templateSource', 'saved_docx')}
-                  >
-                    <span className="letter-type-dot joining-dot" />
-                    <span>
-                      <strong>Saved Word (.docx)</strong>
-                      <small>100% exact Word layout + XML</small>
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={config.templateSource === 'builtin'}
-                    className={`letter-type-option ${config.templateSource === 'builtin' ? 'active' : ''}`}
-                    onClick={() => onChangeConfig('templateSource', 'builtin')}
-                  >
-                    <span className="letter-type-dot" />
-                    <span>
-                      <strong>Built-in Layout</strong>
-                      <small>Standard QCC HTML template</small>
-                    </span>
-                  </button>
+                  {savedDocxTemplate && (
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      style={{ height: 28, padding: '0 10px', fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 5 }}
+                      onClick={handleDownloadPersonalizedDocx}
+                      disabled={!member}
+                    >
+                      <Icons.Download /> Download .docx
+                    </button>
+                  )}
                 </div>
               </div>
-            )}
+
+              <div className="letter-type-toggle-row" role="radiogroup" aria-label="Load Template Source">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={(config.templateSource || (savedDocxTemplate ? 'saved_docx' : 'builtin')) === 'builtin'}
+                  className={`letter-type-option ${(config.templateSource || (savedDocxTemplate ? 'saved_docx' : 'builtin')) === 'builtin' ? 'active' : ''}`}
+                  onClick={() => onChangeConfig('templateSource', 'builtin')}
+                >
+                  <span className="letter-type-dot" />
+                  <span>
+                    <strong>Design Letter</strong>
+                    <small>QCC designed HTML letterhead</small>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={(config.templateSource || (savedDocxTemplate ? 'saved_docx' : 'builtin')) === 'saved_docx'}
+                  className={`letter-type-option ${(config.templateSource || (savedDocxTemplate ? 'saved_docx' : 'builtin')) === 'saved_docx' ? 'active' : ''}`}
+                  disabled={!savedDocxTemplate}
+                  title={!savedDocxTemplate ? 'Save a Word (.docx) template in Documentation Editor first' : 'Load original uploaded Word (.docx) letter'}
+                  onClick={() => savedDocxTemplate && onChangeConfig('templateSource', 'saved_docx')}
+                >
+                  <span className="letter-type-dot joining-dot" />
+                  <span>
+                    <strong>Original Letter</strong>
+                    <small>{savedDocxTemplate ? '100% Word + Headers/Footers' : 'Upload .docx in Docs Editor'}</small>
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <PdfTemplateOverlayModal
+              isOpen={isPdfTemplateModalOpen}
+              onClose={() => setIsPdfTemplateModalOpen(false)}
+              activeOrg={clubConfig?.id || 'AWS_SBG'}
+            />
 
             {/* SECTION 0: LETTER TYPE SELECTOR */}
             <div className="controls-section-card">

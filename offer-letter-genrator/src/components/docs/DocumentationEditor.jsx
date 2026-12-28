@@ -57,6 +57,7 @@ import { Button, Badge, Card, Modal, useToast } from '../ui';
 import { getActiveDocEngine, DOC_ENGINE_TYPES } from './DocEditorEngine';
 import OnlyOfficePanel from './OnlyOfficePanel';
 import FigmaImportModal from './FigmaImportModal';
+import PdfTemplateOverlayModal from './PdfTemplateOverlayModal';
 import { DOC_TEMPLATES } from './docTemplates';
 import {
   MERGE_FIELDS,
@@ -137,6 +138,9 @@ export default function DocumentationEditor({
   const [versions, setVersions] = useState([]);
   const [isVersionsOpen, setIsVersionsOpen] = useState(false);
   const [isFigmaOpen, setIsFigmaOpen] = useState(false);
+  const [isPdfOverlayOpen, setIsPdfOverlayOpen] = useState(false);
+  const [uploadedPdfFile, setUploadedPdfFile] = useState(null);
+  const pdfInputRef = useRef(null);
   const [selectedRosterIdx, setSelectedRosterIdx] = useState(0);
   const [paperBackgroundUrl, setPaperBackgroundUrl] = useState(null);
 
@@ -537,6 +541,24 @@ export default function DocumentationEditor({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <input
+            ref={pdfInputRef}
+            type="file"
+            accept=".pdf,application/pdf"
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) {
+                setUploadedPdfFile(f);
+                setIsPdfOverlayOpen(true);
+              }
+              e.target.value = '';
+            }}
+          />
+          <Button variant="secondary" size="sm" onClick={() => pdfInputRef.current?.click()}>
+            <Upload size={14} /> Upload PDF
+          </Button>
+
           <input
             ref={fileInputRef}
             type="file"
@@ -1222,6 +1244,12 @@ export default function DocumentationEditor({
       </Modal>
 
       {/* Figma Import Modal */}
+      <PdfTemplateOverlayModal
+        isOpen={isPdfOverlayOpen}
+        onClose={() => setIsPdfOverlayOpen(false)}
+        activeOrg={activeOrg}
+        initialFile={uploadedPdfFile}
+      />
       <FigmaImportModal
         isOpen={isFigmaOpen}
         onClose={() => setIsFigmaOpen(false)}

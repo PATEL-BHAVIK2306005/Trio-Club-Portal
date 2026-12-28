@@ -13,6 +13,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { Card, Badge, Button } from '../ui';
+import ShutterGlyphFooter from '../ui/ShutterGlyphFooter';
 import { supabase } from '../../lib/supabaseClient';
 
 const EVENTS_KEY = 'qcc_events_v1';
@@ -312,6 +313,19 @@ export default function PublicPortalPage({
           ))}
         </div>
       </Card>
+      {/* Interactive Geometric Footer (ShutterGlyphFooter) */}
+      <ShutterGlyphFooter
+        wordmark="TRIO"
+        shutterAt={2}
+        company="ITMBU Trio Club Portal"
+        since={2024}
+        signupLabel="Subscribe to campus events, workshops & buildathons"
+        onLinkClick={(label) => {
+          if (label === 'Verify Credential' && onOpenPublicVerify) {
+            onOpenPublicVerify();
+          }
+        }}
+      />
     </div>
   );
 }

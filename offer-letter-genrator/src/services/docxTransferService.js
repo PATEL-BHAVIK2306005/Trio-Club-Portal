@@ -675,11 +675,11 @@ function buildDocxMergeMap(member = {}, config = {}, clubConfig = {}) {
  * so formatting (<w:rPr>) is preserved while headers, footers, and document XML stay valid.
  */
 function replacePlaceholdersInWordXml(xmlText, mergeMap) {
-  if (!xmlText || !xmlText.includes('{{')) return xmlText;
+  if (!xmlText || !xmlText.includes('{')) return xmlText;
 
   // Normalize contiguous <w:t> runs inside each paragraph when {{...}} spans multiple runs
   const normalized = xmlText.replace(/<w:p\b[\s\S]*?<\/w:p>/g, (paraXml) => {
-    if (!paraXml.includes('{{')) return paraXml;
+    if (!paraXml.includes('{')) return paraXml;
 
     // Extract all <w:t ...>text</w:t> segments in order
     const tRegex = /(<w:t(?:\s+[^>]*)?>)([\s\S]*?)(<\/w:t>)/g;
@@ -762,23 +762,43 @@ export async function populateDocxTemplate(templateArrayBuffer, member, config =
   const zip = await JSZip.loadAsync(templateArrayBuffer);
   const mergeMap = buildDocxMergeMap(member, config, clubConfig);
 
-  const xmlTargets = Object.keys(zip.files).filter((name) =>
-    /^word\/(document|header\d*|footer\d*|footnotes|endnotes)\.xml$/i.test(name)
-  );
+  // Discover header/footer parts from document.xml.rels as well as standard naming
+  const relTargets = new Set();
+  const relsXml = await zip.file('word/_rels/document.xml.rels')?.async('string');
+  if (relsXml) {
+    const relRegex = /Target="([^"]*(?:header|footer|footnote|endnote)[^"]*\.xml)"/gi;
+    let rm;
+    while ((rm = relRegex.exec(relsXml)) !== null) {
+      const normalizedPath = rm[1].startsWith('word/') ? rm[1] : `word/${rm[1].replace(/^\/+/, '')}`;
+      relTargets.add(normalizedPath);
+    }
+  }
+
+  const xmlTargets = Array.from(new Set([
+    ...Object.keys(zip.files).filter((name) =>
+      /^word\/(document|header[\w-]*|footer[\w-]*|footnotes|endnotes)\.xml$/i.test(name)
+    ),
+    ...relTargets
+  ]));
 
   await Promise.all(
     xmlTargets.map(async (xmlPath) => {
       const file = zip.file(xmlPath);
       if (!file) return;
       const xmlContent = await file.async('string');
-      if (xmlContent.includes('{{')) {
+      if (xmlContent.includes('{')) {
         const updatedXml = replacePlaceholdersInWordXml(xmlContent, mergeMap);
-        zip.file(xmlPath, updatedXml);
+        if (updatedXml !== xmlContent) {
+          zip.file(xmlPath, updatedXml);
+        }
       }
     })
   );
 
-  const arrayBuffer = await zip.generateAsync({ type: 'arraybuffer' });
+  const arrayBuffer = await zip.generateAsync({
+    type: 'arraybuffer',
+    compression: 'DEFLATE'
+  });
   const blob = new Blob([arrayBuffer], {
     type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
   });

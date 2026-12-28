@@ -32,11 +32,15 @@ export default function SavedDocxPreview({
         if (cancelled || !containerRef.current) return;
         containerRef.current.innerHTML = '';
         await renderAsync(arrayBuffer, containerRef.current, undefined, {
-          inWrapper: false,
+          inWrapper: true,
           ignoreWidth: false,
           ignoreHeight: false,
           ignoreFonts: false,
           breakPages: true,
+          renderHeaders: true,
+          renderFooters: true,
+          renderFootnotes: true,
+          renderEndnotes: true,
           useBase64URL: true,
           experimental: true
         });
