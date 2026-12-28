@@ -1,8 +1,8 @@
 {
   "files": {
     "main.css": "./static/css/main.352afde7.css",
-    "main.js": "./static/js/main.a61e353d.js",
-    "static/js/444.691afeb8.chunk.js": "./static/js/444.691afeb8.chunk.js",
+    "main.js": "./static/js/main.e58f5a20.js",
+    "static/js/444.6773e0f2.chunk.js": "./static/js/444.6773e0f2.chunk.js",
     "static/js/831.9da50992.chunk.js": "./static/js/831.9da50992.chunk.js",
     "static/css/989.47ef4a65.chunk.css": "./static/css/989.47ef4a65.chunk.css",
     "static/js/989.40e326e4.chunk.js": "./static/js/989.40e326e4.chunk.js",
@@ -20,8 +20,8 @@
     "static/media/techno_lab_logo.png": "./static/media/techno_lab_logo.f46decf3d4590a0ac238.png",
     "index.html": "./index.html",
     "main.352afde7.css.map": "./static/css/main.352afde7.css.map",
-    "main.a61e353d.js.map": "./static/js/main.a61e353d.js.map",
-    "444.691afeb8.chunk.js.map": "./static/js/444.691afeb8.chunk.js.map",
+    "main.e58f5a20.js.map": "./static/js/main.e58f5a20.js.map",
+    "444.6773e0f2.chunk.js.map": "./static/js/444.6773e0f2.chunk.js.map",
     "831.9da50992.chunk.js.map": "./static/js/831.9da50992.chunk.js.map",
     "989.47ef4a65.chunk.css.map": "./static/css/989.47ef4a65.chunk.css.map",
     "989.40e326e4.chunk.js.map": "./static/js/989.40e326e4.chunk.js.map",
@@ -38,6 +38,6 @@
   },
   "entrypoints": [
     "static/css/main.352afde7.css",
-    "static/js/main.a61e353d.js"
+    "static/js/main.e58f5a20.js"
   ]
 }
