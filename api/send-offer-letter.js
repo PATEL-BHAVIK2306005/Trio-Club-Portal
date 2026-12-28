@@ -107,28 +107,32 @@ async function verifySupabaseJwt(req) {
   return { ok: true, user, profile };
 }
 
-async function fetchSmtpSecretFromSupabase(clubId) {
+async function fetchSmtpSecretsFromSupabase(clubId) {
   const supabaseUrl = process.env.SUPABASE_URL || process.env.REACT_APP_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !serviceKey) return null;
+  if (!supabaseUrl || !serviceKey) return [];
 
   try {
     const targetId = clubId || 'DEFAULT';
     const url = `${supabaseUrl}/rest/v1/server_smtp_secrets?club_id=in.(${encodeURIComponent(targetId)},DEFAULT)&select=club_id,smtp_user,smtp_pass`;
-    const r = await fetch(url, {
-      headers: {
-        Authorization: `Bearer ${serviceKey}`,
-        apikey: serviceKey
-      }
-    });
-    if (!r.ok) return null;
+    // Support both legacy JWT service_role keys and new sb_secret_... keys
+    const headers = { apikey: serviceKey };
+    if (!serviceKey.startsWith('sb_secret_')) {
+      headers.Authorization = `Bearer ${serviceKey}`;
+    }
+    const r = await fetch(url, { headers });
+    if (!r.ok) return [];
     const rows = await r.json();
-    if (!Array.isArray(rows) || rows.length === 0) return null;
-    const exact = rows.find((row) => row.club_id === targetId);
-    const fallback = rows.find((row) => row.club_id === 'DEFAULT');
-    return exact || fallback || null;
+    if (!Array.isArray(rows)) return [];
+    const exact = rows.filter((row) => row.club_id === targetId && row.smtp_user && row.smtp_pass);
+    const fallback = rows.filter((row) => row.club_id === 'DEFAULT' && row.smtp_user && row.smtp_pass);
+    return [...exact, ...fallback].map((row) => ({
+      source: `supabase:${row.club_id}`,
+      user: String(row.smtp_user).trim(),
+      pass: String(row.smtp_pass).replace(/\s+/g, '')
+    }));
   } catch {
-    return null;
+    return [];
   }
 }
 
@@ -170,37 +174,58 @@ module.exports = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Valid recipient email is required.' });
     }
 
-    const universalUser = (process.env.EMAIL_USER || process.env.SMTP_USER || 'b04165330noreply@gmail.com').trim();
+    const universalUser = (process.env.EMAIL_USER || process.env.SMTP_USER || '').trim();
     const universalPass = String(process.env.EMAIL_PASS || process.env.SMTP_PASS || '').replace(/\s+/g, '');
     const fromDisplayName = String(senderName || clubName || 'ITMBU Trio Club Portal (No-Reply)').replace(/["\r\n]/g, '');
 
-    let authUser = '';
-    let authPass = '';
-
-    // 1. First try private server-side Supabase table (server_smtp_secrets) via SUPABASE_SERVICE_ROLE_KEY
-    const dbSecret = await fetchSmtpSecretFromSupabase(clubId);
-    if (dbSecret?.smtp_user && dbSecret?.smtp_pass) {
-      authUser = String(dbSecret.smtp_user).trim();
-      authPass = String(dbSecret.smtp_pass).replace(/\s+/g, '');
-    } else if (clubId === 'AWS_SBG') {
-      authUser = (process.env.AWS_EMAIL_USER || universalUser).trim();
-      authPass = String(process.env.AWS_EMAIL_PASS || universalPass).replace(/\s+/g, '');
+    // Build ordered, deduplicated list of SMTP credential candidates:
+    // 1. Supabase server_smtp_secrets[clubId] -> [DEFAULT]
+    // 2. Chapter-specific env vars (AWS_*, TECHNO_*, GDGOC_*)
+    // 3. Universal env vars (EMAIL_* / SMTP_*)
+    const rawCandidates = [
+      ...(await fetchSmtpSecretsFromSupabase(clubId))
+    ];
+    if (clubId === 'AWS_SBG') {
+      rawCandidates.push({
+        source: 'env:AWS_EMAIL',
+        user: (process.env.AWS_EMAIL_USER || universalUser).trim(),
+        pass: String(process.env.AWS_EMAIL_PASS || universalPass).replace(/\s+/g, '')
+      });
     } else if (clubId === 'TECHNO_LAB') {
-      authUser = (process.env.TECHNO_EMAIL_USER || universalUser).trim();
-      authPass = String(process.env.TECHNO_EMAIL_PASS || universalPass).replace(/\s+/g, '');
+      rawCandidates.push({
+        source: 'env:TECHNO_EMAIL',
+        user: (process.env.TECHNO_EMAIL_USER || universalUser).trim(),
+        pass: String(process.env.TECHNO_EMAIL_PASS || universalPass).replace(/\s+/g, '')
+      });
     } else if (clubId === 'GDGOC') {
-      authUser = (process.env.GDGOC_EMAIL_USER || universalUser).trim();
-      authPass = String(process.env.GDGOC_EMAIL_PASS || universalPass).replace(/\s+/g, '');
-    } else {
-      authUser = (process.env.AWS_EMAIL_USER || universalUser).trim();
-      authPass = String(process.env.AWS_EMAIL_PASS || universalPass).replace(/\s+/g, '');
+      rawCandidates.push({
+        source: 'env:GDGOC_EMAIL',
+        user: (process.env.GDGOC_EMAIL_USER || universalUser).trim(),
+        pass: String(process.env.GDGOC_EMAIL_PASS || universalPass).replace(/\s+/g, '')
+      });
+    }
+    if (universalUser && universalPass) {
+      rawCandidates.push({
+        source: 'env:EMAIL',
+        user: universalUser,
+        pass: universalPass
+      });
     }
 
-    if (!authUser || !authPass) {
+    const seenPairs = new Set();
+    const candidates = rawCandidates.filter((c) => {
+      if (!c.user || !c.pass) return false;
+      const key = `${c.user}:${c.pass}`;
+      if (seenPairs.has(key)) return false;
+      seenPairs.add(key);
+      return true;
+    });
+
+    if (candidates.length === 0) {
       return res.status(503).json({
         success: false,
         dispatched: false,
-        error: 'Server SMTP credentials are not configured in environment variables.'
+        error: 'No SMTP credentials configured in Supabase server_smtp_secrets or Vercel Environment Variables.'
       });
     }
 
@@ -226,34 +251,57 @@ module.exports = async (req, res) => {
       });
     }
 
-    const transporter = nodemailer.createTransport({
-      service: 'gmail',
-      host: 'smtp.gmail.com',
-      port: 465,
-      secure: true,
-      auth: {
-        user: authUser,
-        pass: String(authPass).replace(/\s+/g, '')
-      }
-    });
-
     const safeHtml = sanitizeEmailHtml(htmlBody || `<p>Official document attached for ${escapeHtml(recipientName || recipientEmail)}.</p>`);
 
-    const info = await transporter.sendMail({
-      from: `"${fromDisplayName}" <${authUser}>`,
-      to: String(recipientEmail).trim(),
-      subject: emailSubject,
-      text: plainText ? String(plainText) : undefined,
-      html: safeHtml,
-      attachments
-    });
+    let info = null;
+    let usedCandidate = null;
+    const attemptErrors = [];
+
+    for (const candidate of candidates) {
+      try {
+        const transporter = nodemailer.createTransport({
+          service: 'gmail',
+          host: 'smtp.gmail.com',
+          port: 465,
+          secure: true,
+          auth: {
+            user: candidate.user,
+            pass: candidate.pass
+          }
+        });
+
+        info = await transporter.sendMail({
+          from: `"${fromDisplayName}" <${candidate.user}>`,
+          to: String(recipientEmail).trim(),
+          subject: emailSubject,
+          text: plainText ? String(plainText) : undefined,
+          html: safeHtml,
+          attachments
+        });
+        usedCandidate = candidate;
+        break;
+      } catch (smtpErr) {
+        const code = smtpErr?.code || '';
+        const rc = smtpErr?.responseCode ? `(${smtpErr.responseCode})` : '';
+        attemptErrors.push(`${candidate.source} <${candidate.user}>: ${code}${rc} ${String(smtpErr?.message || '').slice(0, 90)}`);
+      }
+    }
+
+    if (!info || !usedCandidate) {
+      return res.status(500).json({
+        success: false,
+        dispatched: false,
+        error: `All SMTP candidates failed -> ${attemptErrors.join(' | ')}`
+      });
+    }
 
     return res.status(200).json({
       success: true,
       dispatched: true,
       message: `Email delivered to ${recipientEmail}.`,
       messageId: info.messageId,
-      sender: authUser,
+      sender: usedCandidate.user,
+      source: usedCandidate.source,
       recipient: recipientEmail,
       timestamp: new Date().toISOString()
     });

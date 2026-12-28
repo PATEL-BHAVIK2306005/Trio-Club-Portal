@@ -86,16 +86,19 @@ module.exports = async (req, res) => {
   }
 
   try {
+    const upsertHeaders = {
+      apikey: serviceKey,
+      'Content-Type': 'application/json',
+      Prefer: 'resolution=merge-duplicates,return=minimal'
+    };
+    if (!serviceKey.startsWith('sb_secret_')) {
+      upsertHeaders.Authorization = `Bearer ${serviceKey}`;
+    }
     const upsertRes = await fetch(
       `${supabaseUrl}/rest/v1/server_smtp_secrets?on_conflict=club_id`,
       {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${serviceKey}`,
-          apikey: serviceKey,
-          'Content-Type': 'application/json',
-          Prefer: 'resolution=merge-duplicates,return=minimal'
-        },
+        headers: upsertHeaders,
         body: JSON.stringify({
           club_id: normalizedClub,
           smtp_user: cleanUser,
