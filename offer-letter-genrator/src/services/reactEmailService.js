@@ -5,13 +5,16 @@ import { generateWelcomeAdminEmailHtml } from './welcomeEmailTemplate';
 // Email configuration defaults (stored per chapter & master superadmin vault)
 export const EMAILJS_CONFIG_KEY = 'offer_gen_emailjs_config';
 export const SMTP_MASTER_CONFIG_KEY = 'offer_gen_smtp_master_config';
+export const DEFAULT_SENDER_EMAIL = 'b04165330noreply@gmail.com';
+export const DEFAULT_SENDER_NAME = 'ITMBU Trio Club Portal (No-Reply)';
 
 export function getMasterSmtpConfig() {
   const base = {
-    awsEmail: 'bhavik.itmbu@gmail.com',
-    technoEmail: 'bhavik.itmbu@gmail.com',
-    gdgocEmail: 'bhavik.itmbu@gmail.com',
-    globalDefaultEmail: 'bhavik.itmbu@gmail.com',
+    awsEmail: DEFAULT_SENDER_EMAIL,
+    technoEmail: DEFAULT_SENDER_EMAIL,
+    gdgocEmail: DEFAULT_SENDER_EMAIL,
+    globalDefaultEmail: DEFAULT_SENDER_EMAIL,
+    globalDefaultSenderName: DEFAULT_SENDER_NAME,
     serviceId: process.env.REACT_APP_EMAILJS_SERVICE_ID || '',
     templateId: process.env.REACT_APP_EMAILJS_TEMPLATE_ID || '',
     publicKey: process.env.REACT_APP_EMAILJS_PUBLIC_KEY || ''
@@ -24,12 +27,13 @@ export function getMasterSmtpConfig() {
 }
 
 export async function saveMasterSmtpConfig(cfg) {
-  // Non-secret sender address & EmailJS metadata only (SMTP passwords live strictly in server env vars)
+  // Non-secret sender address, display name & EmailJS metadata only (SMTP passwords live strictly in server env vars)
   const sanitized = {
-    awsEmail: cfg?.awsEmail || 'bhavik.itmbu@gmail.com',
-    technoEmail: cfg?.technoEmail || 'bhavik.itmbu@gmail.com',
-    gdgocEmail: cfg?.gdgocEmail || 'bhavik.itmbu@gmail.com',
-    globalDefaultEmail: cfg?.globalDefaultEmail || 'bhavik.itmbu@gmail.com',
+    awsEmail: (cfg?.awsEmail || DEFAULT_SENDER_EMAIL).trim(),
+    technoEmail: (cfg?.technoEmail || DEFAULT_SENDER_EMAIL).trim(),
+    gdgocEmail: (cfg?.gdgocEmail || DEFAULT_SENDER_EMAIL).trim(),
+    globalDefaultEmail: (cfg?.globalDefaultEmail || DEFAULT_SENDER_EMAIL).trim(),
+    globalDefaultSenderName: (cfg?.globalDefaultSenderName || DEFAULT_SENDER_NAME).trim(),
     serviceId: cfg?.serviceId || process.env.REACT_APP_EMAILJS_SERVICE_ID || '',
     templateId: cfg?.templateId || process.env.REACT_APP_EMAILJS_TEMPLATE_ID || '',
     publicKey: cfg?.publicKey || process.env.REACT_APP_EMAILJS_PUBLIC_KEY || ''
@@ -139,18 +143,19 @@ export async function sendDirectReactEmail({
 
   const smtpMaster = getMasterSmtpConfig();
   let senderEmail = clubConfig?.email;
+  const senderName = smtpMaster.globalDefaultSenderName || clubConfig?.name || DEFAULT_SENDER_NAME;
 
   if (clubConfig?.id === 'AWS_SBG') {
-    senderEmail = smtpMaster.awsEmail || clubConfig?.email || 'aws.itmbu@gmail.com';
+    senderEmail = smtpMaster.awsEmail || smtpMaster.globalDefaultEmail || DEFAULT_SENDER_EMAIL;
   } else if (clubConfig?.id === 'TECHNO_LAB') {
-    senderEmail = smtpMaster.technoEmail || clubConfig?.email || 'technolabclub25@gmail.com';
+    senderEmail = smtpMaster.technoEmail || smtpMaster.globalDefaultEmail || DEFAULT_SENDER_EMAIL;
   } else if (clubConfig?.id === 'GDGOC') {
-    senderEmail = smtpMaster.gdgocEmail || clubConfig?.email || 'gdgoc.itmbu@gmail.com';
+    senderEmail = smtpMaster.gdgocEmail || smtpMaster.globalDefaultEmail || DEFAULT_SENDER_EMAIL;
   } else {
-    senderEmail = smtpMaster.globalDefaultEmail || clubConfig?.email || 'aws.itmbu@gmail.com';
+    senderEmail = smtpMaster.globalDefaultEmail || DEFAULT_SENDER_EMAIL;
   }
 
-  const clubName = clubConfig?.name || 'ITMBU Student Community Chapter';
+  const clubName = clubConfig?.name || senderName;
   const refId = member?.letterRefId || letterConfig?.letterRefId || `${clubConfig?.refPrefix || 'OFFER'}-001`;
 
   const emailjsCfg = getEmailConfig();
@@ -168,6 +173,7 @@ export async function sendDirectReactEmail({
     recipientName: toName || member?.name,
     clubId: clubConfig?.id,
     clubName: clubName,
+    senderName: senderName,
     senderEmail: senderEmail,
     letterRefId: refId,
     roleType: member?.roleType,

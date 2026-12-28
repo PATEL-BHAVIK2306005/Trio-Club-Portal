@@ -133,6 +133,7 @@ module.exports = async (req, res) => {
       recipientName,
       clubId,
       clubName,
+      senderName,
       letterRefId,
       subject,
       htmlBody,
@@ -144,8 +145,9 @@ module.exports = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Valid recipient email is required.' });
     }
 
-    const universalUser = (process.env.EMAIL_USER || process.env.SMTP_USER || '').trim();
+    const universalUser = (process.env.EMAIL_USER || process.env.SMTP_USER || 'b04165330noreply@gmail.com').trim();
     const universalPass = String(process.env.EMAIL_PASS || process.env.SMTP_PASS || '').replace(/\s+/g, '');
+    const fromDisplayName = String(senderName || clubName || 'ITMBU Trio Club Portal (No-Reply)').replace(/["\r\n]/g, '');
 
     let authUser = '';
     let authPass = '';
@@ -208,7 +210,7 @@ module.exports = async (req, res) => {
     const safeHtml = sanitizeEmailHtml(htmlBody || `<p>Official document attached for ${escapeHtml(recipientName || recipientEmail)}.</p>`);
 
     const info = await transporter.sendMail({
-      from: `"${String(clubName || 'ITMBU Student Chapter').replace(/["\r\n]/g, '')}" <${authUser}>`,
+      from: `"${fromDisplayName}" <${authUser}>`,
       to: String(recipientEmail).trim(),
       subject: emailSubject,
       text: plainText ? String(plainText) : undefined,

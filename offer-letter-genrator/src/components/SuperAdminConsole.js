@@ -999,7 +999,7 @@ export default function SuperAdminConsole({
           <div className="super-header-right">
             <div className="super-db-live-indicator" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span className="live-pulsar" style={{ background: isUsersCloudSynced ? '#10b981' : (isSyncingUsers ? '#f59e0b' : '#38bdf8') }}></span>
-              <span>{dbProvider} {isSyncingUsers ? '(Syncing...)' : (isUsersCloudSynced ? '• Cloud Realtime Active' : '(Live)')}</span>
+              <span>{dbProvider} {isSyncingUsers ? '(Syncing...)' : (isUsersCloudSynced ? '• Realtime Active' : '(Live)')}</span>
             </div>
             <button className="btn-close-super-console" onClick={onClose} title="Close Super Admin Console">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -2496,36 +2496,60 @@ export default function SuperAdminConsole({
                     </div>
                   </div>
 
-                  {/* GLOBAL MASTER / FALLBACK PASSKEY */}
-                  <div className="sec-card full-sec-card" style={{ border: '1.5px solid #059669', background: '#ffffff' }}>
-                    <div className="sec-card-header">
-                      <div className="sec-icon" style={{ background: 'rgba(5, 150, 105, 0.1)', color: '#059669' }}>
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <circle cx="12" cy="12" r="10"></circle>
-                          <line x1="2" y1="12" x2="22" y2="12"></line>
-                          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
-                        </svg>
+                  {/* GLOBAL MASTER / DEFAULT NO-REPLY SENDER */}
+                  <div className="sec-card full-sec-card" style={{ border: '1.5px solid #059669', background: '#ffffff', borderRadius: '14px' }}>
+                    <div className="sec-card-header" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                        <div className="sec-icon" style={{ background: 'rgba(5, 150, 105, 0.1)', color: '#059669' }}>
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="2" y1="12" x2="22" y2="12"></line>
+                            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                          </svg>
+                        </div>
+                        <div>
+                          <strong style={{ color: '#0f172a', fontSize: '15px' }}>Universal Default Sender &amp; Master Fallback</strong>
+                          <p>Used as the default sender name, no-reply address, and Supabase-synced fallback across all chapters.</p>
+                        </div>
                       </div>
-                      <div>
-                        <strong style={{ color: '#0f172a', fontSize: '15px' }}>Universal Master Passkey & Fallback Email</strong>
-                        <p>Used when a chapter has not set its own dedicated 16-character password or for universal system dispatches.</p>
-                      </div>
+                      <span style={{
+                        padding: '4px 10px',
+                        borderRadius: '999px',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        background: isSmtpCloudSynced ? '#ecfdf5' : '#f1f5f9',
+                        color: isSmtpCloudSynced ? '#047857' : '#475569',
+                        border: `1px solid ${isSmtpCloudSynced ? '#a7f3d0' : '#cbd5e1'}`
+                      }}>
+                        {isSmtpCloudSynced ? '● Synced with Supabase' : '○ Ready to Sync'}
+                      </span>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px', marginTop: '14px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '14px', marginTop: '14px' }}>
+                      <div className="gov-field-group" style={{ margin: 0 }}>
+                        <label style={{ color: '#0f172a', fontWeight: 700, fontSize: '12.5px' }}>Default Sender Display Name</label>
+                        <input
+                          type="text"
+                          className="super-input"
+                          value={smtpConfig.globalDefaultSenderName ?? 'ITMBU Trio Club Portal (No-Reply)'}
+                          onChange={(e) => setSmtpConfig({ ...smtpConfig, globalDefaultSenderName: e.target.value })}
+                          placeholder="ITMBU Trio Club Portal (No-Reply)"
+                        />
+                      </div>
+
                       <div className="gov-field-group" style={{ margin: 0 }}>
                         <label style={{ color: '#0f172a', fontWeight: 700, fontSize: '12.5px' }}>Global Default Sender Email</label>
                         <input
                           type="email"
                           className="super-input"
-                          value={smtpConfig.globalDefaultEmail || ''}
+                          value={smtpConfig.globalDefaultEmail || 'b04165330noreply@gmail.com'}
                           onChange={(e) => setSmtpConfig({ ...smtpConfig, globalDefaultEmail: e.target.value.trim() })}
-                          placeholder="aws.itmbu@gmail.com"
+                          placeholder="b04165330noreply@gmail.com"
                         />
                       </div>
 
                       <div className="gov-field-group" style={{ margin: 0 }}>
-                        <label style={{ color: '#0f172a', fontWeight: 700, fontSize: '12.5px' }}>Universal 16-Char Google App Password</label>
+                        <label style={{ color: '#0f172a', fontWeight: 700, fontSize: '12.5px' }}>Universal 16-Char App Password (Optional Session)</label>
                         <div style={{ position: 'relative' }}>
                           <input
                             type={showMasterPass ? 'text' : 'password'}
@@ -2537,7 +2561,7 @@ export default function SuperAdminConsole({
                               fontWeight: 700,
                               paddingRight: '40px'
                             }}
-                            placeholder="e.g. abcd efgh ijkl mnop"
+                            placeholder="Stored securely in Vercel / .env"
                             value={smtpConfig.masterAppPassword || ''}
                             onChange={(e) => setSmtpConfig({ ...smtpConfig, masterAppPassword: e.target.value.trim() })}
                           />
@@ -2572,7 +2596,56 @@ export default function SuperAdminConsole({
                       </div>
                     </div>
 
-                    <div style={{ marginTop: '14px', display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                    <div style={{
+                      marginTop: '12px',
+                      padding: '10px 12px',
+                      borderRadius: '8px',
+                      background: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      fontSize: '12px',
+                      color: '#475569',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: '8px'
+                    }}>
+                      <span>
+                        Sender address &amp; display name sync directly to <strong>Supabase</strong> (<code>GLOBAL_SMTP_CONFIG</code>).
+                        For security, keep <code>EMAIL_PASS</code> in Vercel / <code>Offer-Letter-DB/.env</code>.
+                      </span>
+                      <button
+                        type="button"
+                        className="super-btn-secondary"
+                        style={{ padding: '5px 10px', fontSize: '11.5px' }}
+                        onClick={() => {
+                          const snippet = `EMAIL_USER=${smtpConfig.globalDefaultEmail || 'b04165330noreply@gmail.com'}\nEMAIL_PASS=<your-16-char-app-password>`;
+                          navigator.clipboard?.writeText(snippet).catch(() => {});
+                          Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: 'Copied Env Var Template', timer: 1800, showConfirmButton: false });
+                        }}
+                      >
+                        Copy Env Setup
+                      </button>
+                    </div>
+
+                    <div style={{ marginTop: '14px', display: 'flex', justifyContent: 'flex-end', gap: '8px', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="super-btn-secondary"
+                        onClick={async () => {
+                          setIsSyncingSmtp(true);
+                          try {
+                            const cfg = await fetchMasterSmtpConfigFromSupabase();
+                            setSmtpConfig(cfg);
+                            setIsSmtpCloudSynced(true);
+                            Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Pulled latest config from Supabase', timer: 1800, showConfirmButton: false });
+                          } finally {
+                            setIsSyncingSmtp(false);
+                          }
+                        }}
+                      >
+                        Sync from Supabase
+                      </button>
                       <button
                         type="button"
                         className="super-btn-primary"
@@ -2581,15 +2654,15 @@ export default function SuperAdminConsole({
                           setIsSmtpCloudSynced(true);
                           Swal.fire({
                             icon: 'success',
-                            title: 'All Credentials Saved & Synced!',
-                            text: 'All chapter emails and 16-character Google App Passwords synced to Supabase Cloud Database in real-time.',
+                            title: 'Default Sender Saved & Synced!',
+                            text: `"${smtpConfig.globalDefaultSenderName || 'ITMBU Trio Club Portal (No-Reply)'}" <${smtpConfig.globalDefaultEmail || 'b04165330noreply@gmail.com'}> is synced with Supabase.`,
                             background: '#ffffff',
                             color: '#0f172a',
                             confirmButtonColor: '#0f172a'
                           });
                         }}
                       >
-                        Save All Chapter Settings
+                        Save &amp; Sync All Chapters
                       </button>
                     </div>
                   </div>
